@@ -354,10 +354,10 @@
     </div>
 
     <script>
-        // Data Source
+        // Data Source (Unik untuk tierharga.html)
         const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR0mlfaAqCc0aGF10YflxcU36zXxPWDKCCW8UDSInEfax28u00n5YSGa6qPA1Wkr_eeb0KYWMsJ9kVG/pub?gid=1776144885&single=true&output=csv';
-        const STORAGE_KEY = 'inventory_data_cache';
-        const STORAGE_TIME_KEY = 'inventory_data_time';
+        const STORAGE_KEY = 'inventory_data_cache_reguler';
+        const STORAGE_TIME_KEY = 'inventory_data_time_reguler';
 
         // State Management
         let rawData = [];
@@ -455,7 +455,6 @@
                 .replace(/'/g, '&#39;');
         };
 
-        // Mengambil nilai Code murni sebagai text tanpa diformat angka
         const getCodeText = (row) => {
             if (!row || typeof row !== 'object') return '-';
             const rawCode = row.Code ?? row.code ?? row.CODE ?? '';
@@ -617,7 +616,8 @@
                     }
                 }
 
-                const response = await fetch(CSV_URL);
+                const fetchUrl = forceRefresh ? `${CSV_URL}&_t=${Date.now()}` : CSV_URL;
+                const response = await fetch(fetchUrl);
                 if (!response.ok) throw new Error('Network response was not ok');
                 const csvText = await response.text();
 

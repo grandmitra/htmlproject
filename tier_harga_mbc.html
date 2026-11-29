@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Inventory & Slicer</title>
+    <title>Dashboard Inventory MBC & Slicer</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -38,7 +38,7 @@
         <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-blue-600 text-white">
             <h1 class="text-xl font-bold flex items-center gap-2">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
-                InventoryPro
+                InventoryPro <span class="text-xs bg-blue-800 px-2 py-0.5 rounded-full">MBC</span>
             </h1>
             <button onclick="toggleSidebar()" class="lg:hidden p-1 hover:bg-blue-700 rounded text-white">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -139,7 +139,7 @@
     <main class="flex-1 flex flex-col h-full overflow-hidden w-full relative">
         <!-- Top Header for Mobile -->
         <header class="lg:hidden bg-white shadow-sm border-b border-slate-200 p-4 flex items-center justify-between z-30">
-            <h1 class="text-lg font-bold text-slate-800">Inventory Dashboard</h1>
+            <h1 class="text-lg font-bold text-slate-800">Inventory Dashboard MBC</h1>
             <button onclick="toggleSidebar()" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
             </button>
@@ -354,10 +354,10 @@
     </div>
 
     <script>
-        // Data Source
+        // Data Source (Unik untuk tier_harga_mbc.html)
         const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSQL-lHR7EKff0CV94pt9XdUCVVPjHCr2R0vkHLtD0frhJUfAtpqA-H6CV2z3lzP52phgLGdl0KdWbZ/pub?gid=0&single=true&output=csv';
-        const STORAGE_KEY = 'inventory_data_cache';
-        const STORAGE_TIME_KEY = 'inventory_data_time';
+        const STORAGE_KEY = 'inventory_data_cache_mbc';
+        const STORAGE_TIME_KEY = 'inventory_data_time_mbc';
 
         // State Management
         let rawData = [];
@@ -455,7 +455,6 @@
                 .replace(/'/g, '&#39;');
         };
 
-        // Mengambil nilai Code murni sebagai text tanpa diformat angka
         const getCodeText = (row) => {
             if (!row || typeof row !== 'object') return '-';
             const rawCode = row.Code ?? row.code ?? row.CODE ?? '';
@@ -617,7 +616,8 @@
                     }
                 }
 
-                const response = await fetch(CSV_URL);
+                const fetchUrl = forceRefresh ? `${CSV_URL}&_t=${Date.now()}` : CSV_URL;
+                const response = await fetch(fetchUrl);
                 if (!response.ok) throw new Error('Network response was not ok');
                 const csvText = await response.text();
 
@@ -1044,9 +1044,9 @@
                 try {
                     const wb = XLSX.utils.book_new();
                     const ws = XLSX.utils.json_to_sheet(filteredData);
-                    XLSX.utils.book_append_sheet(wb, ws, "Data Inventory");
+                    XLSX.utils.book_append_sheet(wb, ws, "Data Inventory MBC");
                     const dateStr = new Date().toISOString().slice(0,10);
-                    XLSX.writeFile(wb, `Inventory_Export_${dateStr}.xlsx`);
+                    XLSX.writeFile(wb, `Inventory_MBC_Export_${dateStr}.xlsx`);
                 } catch (error) {
                     console.error("Export error:", error);
                     alert("Gagal mengekspor data.");
