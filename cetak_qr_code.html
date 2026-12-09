@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generator QR Code + Label (Satuan & Batch)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #f4f6f9;
+      margin: 0;
+      padding: 20px;
+      color: #1f2937;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.35rem;
+      margin-bottom: 16px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid #e5e7eb;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      background: #e5e7eb;
+      color: #374151;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #374151;
+    }
+    input[type="url"], input[type="text"], input[type="file"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      margin-bottom: 14px;
+      background: #fff;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    button.action-btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background-color: #2563eb; color: #ffffff; }
+    .btn-primary:hover { background-color: #1d4ed8; }
+    .btn-success { background-color: #059669; color: #ffffff; }
+    .btn-success:hover { background-color: #047857; }
+    .btn-dark { background-color: #1f2937; color: #ffffff; }
+    .btn-dark:hover { background-color: #111827; }
+    .btn-secondary { background-color: #e5e7eb; color: #374151; }
+
+    /* Single Preview */
+    #single-preview-area {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      background: #ffffff;
+      border: 1px dashed #d1d5db;
+      border-radius: 8px;
+      min-height: 220px;
+    }
+    #single-label-preview {
+      margin-top: 12px;
+      font-weight: 700;
+      font-size: 1rem;
+      text-align: center;
+      display: none;
+    }
+
+    /* Batch Grid */
+    .info-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    #batch-status {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #059669;
+    }
+    #batch-grid {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 16px;
+    }
+    .qr-item-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 12px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .qr-item-card img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    .qr-item-actions {
+      margin-top: 8px;
+      width: 100%;
+    }
+    .btn-mini {
+      width: 100%;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-mini:hover { background: #e5e7eb; }
+
+    /* Pengaturan Cetak Printer / PDF */
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .container { box-shadow: none; padding: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+      #batch-grid {
+        margin-top: 0;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      .qr-item-card {
+        border: 1px solid #9ca3af;
+        padding: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2 class="no-print">Generator QR Code + Label</h2>
+
+  <div class="tabs no-print">
+    <button class="tab-btn active" onclick="switchTab('single', this)">Mode Satuan</button>
+    <button class="tab-btn" onclick="switchTab('batch', this)">Mode Batch (Excel / CSV)</button>
+  </div>
+
+  <!-- TAB 1: MODE SATUAN -->
+  <div id="tab-single" class="tab-content active no-print">
+    <label for="img-url">Link Gambar (Cloud / Direct URL)</label>
+    <input type="url" id="img-url" placeholder="https://contoh.com/gambar.jpg">
+
+    <div class="grid-2">
+      <div>
+        <label for="qr-label">Teks Label di Bawah QR (Opsional)</label>
+        <input type="text" id="qr-label" placeholder="Contoh: KATALOG PRODUK / SKU-1029">
+      </div>
+      <div>
+        <label for="qr-size">Ukuran Resolusi QR (px)</label>
+        <select id="qr-size">
+          <option value="200">200 x 200 px (Kecil / Stiker)</option>
+          <option value="300" selected>300 x 300 px (Standar)</option>
+          <option value="500">500 x 500 px (Cetak Besar)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="action-btn btn-primary" onclick="generateSingleQR()">Buat QR Code</button>
+      <button class="action-btn btn-secondary" onclick="resetSingle()">Reset</button>
+    </div>
+
+    <div id="single-preview-area">
+      <span id="single-placeholder" style="color:#9ca3af;font-size:0.875rem;">QR Code dan label akan muncul di sini</span>
+      <div id="single-qr-container"></div>
+      <div id="single-label-preview"></div>
+    </div>
+
+    <div class="btn-group" style="margin-top:14px;">
+      <button id="single-download-btn" class="action-btn btn-success" style="display:none;" onclick="downloadSingleQR()">Unduh PNG</button>
+    </div>
+  </div>
+
+  <!-- TAB 2: MODE BATCH -->
+  <div id="tab-batch" class="tab-content">
+    <div class="no-print">
+      <div class="info-box">
+        <strong>Format File Excel (.xlsx / .xls) atau CSV:</strong><br>
+        Gunakan header kolom <code>link</code> (atau <code>url</code>) dan <code>label</code> (atau <code>nama</code> / <code>sku</code>) pada baris pertama.<br>
+        <button class="btn-mini" style="width:auto; margin-top:8px;" onclick="downloadTemplateCSV()">Unduh Contoh Template CSV</button>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="batch-file">Pilih File Excel / CSV</label>
+          <input type="file" id="batch-file" accept=".xlsx, .xls, .csv">
+        </div>
+        <div>
+          <label for="batch-size">Resolusi per QR Code (px)</label>
+          <select id="batch-size">
+            <option value="200">200 x 200 px (Ringan / Stiker)</option>
+            <option value="300" selected>300 x 300 px (Standar)</option>
+            <option value="500">500 x 500 px (Resolusi Tinggi)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="action-btn btn-primary" onclick="processBatchFile()">Proses & Buat Semua QR</button>
+        <button id="btn-zip" class="action-btn btn-success" style="display:none;" onclick="downloadAllZip()">Unduh Semua (.ZIP)</button>
+        <button id="btn-print" class="action-btn btn-dark" style="display:none;" onclick="window.print()">Cetak Grid / Simpan PDF</button>
+        <button class="action-btn btn-secondary" onclick="resetBatch()">Reset</button>
+      </div>
+
+      <div id="batch-status"></div>
+    </div>
+
+    <div id="batch-grid"></div>
+  </div>
+</div>
+
+<!-- Container tersembunyi untuk rendering QR -->
+<div id="hidden-render" style="display:none;"></div>
+
+<script>
+  let batchGeneratedItems = [];
+
+  function switchTab(tabName, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + tabName).classList.add('active');
+  }
+
+  // Fungsi bantu membungkus teks panjang
+  function wrapText(ctx, text, maxWidth) {
+    const words = String(text).split(" ");
+    const lines = [];
+    let currentLine = words[0] || "";
+
+    for (let i = 1; i < words.length; i++) {
+      const word = words[i];
+      const width = ctx.measureText(currentLine + " " + word).width;
+      if (width < maxWidth) {
+        currentLine += " " + word;
+      } else {
+        lines.push(currentLine);
+        currentLine = word;
+      }
+    }
+    if (currentLine) lines.push(currentLine);
+    return lines;
+  }
+
+  // Fungsi inti membuat DataURL PNG (QR + Quiet Zone + Label bawah)
+  function createQRWithLabelDataUrl(urlText, labelText, size) {
+    return new Promise((resolve) => {
+      const hiddenDiv = document.getElementById("hidden-render");
+      hiddenDiv.innerHTML = "";
+
+      new QRCode(hiddenDiv, {
+        text: urlText,
+        width: size,
+        height: size,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      setTimeout(() => {
+        const canvas = hiddenDiv.querySelector("canvas");
+        const img = hiddenDiv.querySelector("img");
+        const rawDataUrl = canvas ? canvas.toDataURL("image/png") : img.src;
+
+        const tempImg = new Image();
+        tempImg.onload = function () {
+          const padding = 20;
+          const qrWidth = tempImg.width;
+          const qrHeight = tempImg.height;
+
+          const finalCanvas = document.createElement("canvas");
+          const ctx = finalCanvas.getContext("2d");
+
+          const fontSize = Math.max(14, Math.round(qrWidth * 0.065));
+          const lineHeight = Math.round(fontSize * 1.3);
+          ctx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+
+          let lines = [];
+          let textAreaHeight = 0;
+
+          if (labelText) {
+            lines = wrapText(ctx, labelText, qrWidth);
+            textAreaHeight = (lines.length * lineHeight) + 10;
+          }
+
+          finalCanvas.width = qrWidth + padding * 2;
+          finalCanvas.height = qrHeight + padding * 2 + textAreaHeight;
+
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+          ctx.drawImage(tempImg, padding, padding);
+
+          if (lines.length > 0) {
+            ctx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+            ctx.fillStyle = "#111827";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+
+            const startY = padding + qrHeight + 10;
+            lines.forEach((line, idx) => {
+              ctx.fillText(line, finalCanvas.width / 2, startY + (idx * lineHeight));
+            });
+          }
+
+          resolve(finalCanvas.toDataURL("image/png"));
+        };
+        tempImg.src = rawDataUrl;
+      }, 30);
+    });
+  }
+
+  function makeSafeFilename(label, index) {
+    if (label) {
+      const clean = String(label).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+      if (clean) return `qr-${clean}.png`;
+    }
+    return `qr-item-${index + 1}.png`;
+  }
+
+  // --- LOGIKA MODE SATUAN ---
+  let currentSingleDataUrl = "";
+
+  async function generateSingleQR() {
+    const urlInput = document.getElementById("img-url").value.trim();
+    const labelText = document.getElementById("qr-label").value.trim();
+    const size = parseInt(document.getElementById("qr-size").value, 10);
+
+    if (!urlInput) {
+      alert("Masukkan link gambar terlebih dahulu.");
+      return;
+    }
+
+    currentSingleDataUrl = await createQRWithLabelDataUrl(urlInput, labelText, size);
+
+    document.getElementById("single-placeholder").style.display = "none";
+    const container = document.getElementById("single-qr-container");
+    container.innerHTML = `<img src="${currentSingleDataUrl}" alt="QR Code" style="max-width:100%;">`;
+    document.getElementById("single-download-btn").style.display = "inline-block";
+  }
+
+  function downloadSingleQR() {
+    if (!currentSingleDataUrl) return;
+    const labelText = document.getElementById("qr-label").value.trim();
+    const link = document.createElement("a");
+    link.href = currentSingleDataUrl;
+    link.download = makeSafeFilename(labelText, 0);
+    link.click();
+  }
+
+  function resetSingle() {
+    document.getElementById("img-url").value = "";
+    document.getElementById("qr-label").value = "";
+    document.getElementById("single-qr-container").innerHTML = "";
+    document.getElementById("single-placeholder").style.display = "block";
+    document.getElementById("single-download-btn").style.display = "none";
+    currentSingleDataUrl = "";
+  }
+
+  // --- LOGIKA MODE BATCH ---
+  function downloadTemplateCSV() {
+    const csvContent = "link,label\nhttps://contoh.com/produk-a.jpg,CAT TEMBOK 5KG - PUTIH\nhttps://contoh.com/produk-b.jpg,KERAMIK 60X60 POLOS\nhttps://contoh.com/katalog.jpg,KATALOG PROMO BULAN INI";
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "template-qr-batch.csv";
+    link.click();
+  }
+
+  function processBatchFile() {
+    const fileInput = document.getElementById("batch-file");
+    const file = fileInput.files[0];
+    if (!file) {
+      alert("Pilih file Excel (.xlsx/.xls) atau CSV terlebih dahulu.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async function (e) {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: "array" });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+      if (rows.length === 0) {
+        alert("File kosong atau format tidak terbaca.");
+        return;
+      }
+
+      const size = parseInt(document.getElementById("batch-size").value, 10);
+      const grid = document.getElementById("batch-grid");
+      const status = document.getElementById("batch-status");
+
+      grid.innerHTML = "";
+      batchGeneratedItems = [];
+      status.textContent = "Sedang memproses data...";
+
+      let validCount = 0;
+
+      for (let i = 0; i < rows.length; i++) {
+        // Normalisasi nama kolom (case-insensitive)
+        const normalizedRow = {};
+        Object.keys(rows[i]).forEach(k => {
+          normalizedRow[k.trim().toLowerCase()] = String(rows[i][k]).trim();
+        });
+
+        const urlVal = normalizedRow["link"] || normalizedRow["url"] || normalizedRow["link gambar"] || Object.values(normalizedRow)[0];
+        const labelVal = normalizedRow["label"] || normalizedRow["nama"] || normalizedRow["keterangan"] || normalizedRow["sku"] || (Object.values(normalizedRow)[1] || "");
+
+        if (!urlVal || !urlVal.startsWith("http")) continue;
+
+        const dataUrl = await createQRWithLabelDataUrl(urlVal, labelVal, size);
+        const filename = makeSafeFilename(labelVal, validCount);
+
+        batchGeneratedItems.push({ filename, dataUrl });
+
+        const card = document.createElement("div");
+        card.className = "qr-item-card";
+        card.innerHTML = `
+          <img src="${dataUrl}" alt="${labelVal}">
+          <div class="qr-item-actions no-print">
+            <button class="btn-mini" onclick="downloadSingleBatchItem(${validCount})">Unduh PNG</button>
+          </div>
+        `;
+        grid.appendChild(card);
+        validCount++;
+        status.textContent = `Memproses ${validCount} QR Code...`;
+      }
+
+      if (validCount === 0) {
+        status.textContent = "Tidak ditemukan link valid (pastikan diawali http:// atau https://).";
+        status.style.color = "#dc2626";
+      } else {
+        status.textContent = `Selesai! Berhasil membuat ${validCount} QR Code.`;
+        status.style.color = "#059669";
+        document.getElementById("btn-zip").style.display = "inline-block";
+        document.getElementById("btn-print").style.display = "inline-block";
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function downloadSingleBatchItem(idx) {
+    const item = batchGeneratedItems[idx];
+    if (!item) return;
+    const link = document.createElement("a");
+    link.href = item.dataUrl;
+    link.download = item.filename;
+    link.click();
+  }
+
+  async function downloadAllZip() {
+    if (batchGeneratedItems.length === 0) return;
+
+    const status = document.getElementById("batch-status");
+    status.textContent = "Mengemas file ke dalam ZIP...";
+
+    const zip = new JSZip();
+    const usedNames = {};
+
+    batchGeneratedItems.forEach((item) => {
+      let finalName = item.filename;
+      if (usedNames[finalName]) {
+        usedNames[finalName]++;
+        finalName = finalName.replace(".png", `-${usedNames[finalName]}.png`);
+      } else {
+        usedNames[finalName] = 1;
+      }
+      const base64Data = item.dataUrl.split(",")[1];
+      zip.file(finalName, base64Data, { base64: true });
+    });
+
+    const content = await zip.generateAsync({ type: "blob" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(content);
+    link.download = "batch-qrcode-label.zip";
+    link.click();
+
+    status.textContent = `File ZIP (${batchGeneratedItems.length} gambar PNG) berhasil diunduh.`;
+  }
+
+  function resetBatch() {
+    document.getElementById("batch-file").value = "";
+    document.getElementById("batch-grid").innerHTML = "";
+    document.getElementById("batch-status").textContent = "";
+    document.getElementById("btn-zip").style.display = "none";
+    document.getElementById("btn-print").style.display = "none";
+    batchGeneratedItems = [];
+  }
+</script>
+
+</body>
+</html>

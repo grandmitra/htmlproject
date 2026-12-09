@@ -405,7 +405,7 @@
                                 <i class="fa-solid fa-layer-group text-indigo-600"></i>
                                 <span>Dashboard Gabungan Multi-Bulan (GROUP_NAME1)</span>
                             </h2>
-                            <p id="combinedSubtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">Agregasi cepat seluruh link CSV aktif dengan tabel ringkas khusus GROUP_NAME1</p>
+                            <p id="combinedSubtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">Rata-rata per periode aktif seluruh link CSV dengan tabel ringkas khusus GROUP_NAME1</p>
                         </div>
                         <div class="flex items-center space-x-2">
                             <button id="btnLoadAllCombined" type="button" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center space-x-2 shadow-sm">
@@ -430,15 +430,15 @@
                 <!-- Scorecard Gabungan (4 Kartu) -->
                 <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Akumulasi Balance Value</p>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Rata-Rata Balance Value</p>
                         <h3 id="combScoreBalance" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1 truncate">Rp 0</h3>
-                        <p id="combScoreMonthsCount" class="text-xs text-emerald-600 font-medium mt-1.5">Dari 0 periode aktif</p>
+                        <p id="combScoreMonthsCount" class="text-xs text-emerald-600 font-medium mt-1.5">Dari 0 periode termuat</p>
                     </div>
 
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Akumulasi Invent (Stok)</p>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Rata-Rata Invent (Stok)</p>
                         <h3 id="combScoreInvent" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1 truncate">0</h3>
-                        <p class="text-xs text-indigo-600 font-medium mt-1.5">Total kuantitas gabungan</p>
+                        <p class="text-xs text-indigo-600 font-medium mt-1.5">Rata-rata kuantitas per periode</p>
                     </div>
 
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
@@ -543,7 +543,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
                         <div class="lg:col-span-2">
                             <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Bulan Awal (Base)</label>
                             <select id="compareMonthA" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
@@ -552,6 +552,15 @@
                         <div class="lg:col-span-2">
                             <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Bulan Pembanding (Target)</label>
                             <select id="compareMonthB" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+                        </div>
+
+                        <div>
+                            <label for="compareDiffFilter" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Selisih (B - A)</label>
+                            <select id="compareDiffFilter" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+                                <option value="all">Semua</option>
+                                <option value="positive">Positif (&gt; 0)</option>
+                                <option value="negative">Negatif (&lt; 0)</option>
+                            </select>
                         </div>
 
                         <div>
@@ -638,9 +647,14 @@
 
                 <!-- Tabel Rincian Komparasi per Grup -->
                 <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="p-5 border-b border-slate-200">
-                        <h3 class="text-base font-bold text-slate-900">Tabel Rincian Selisih per Grup</h3>
-                        <p class="text-xs text-slate-500">Detail perubahan nilai dan kuantitas berdasarkan dimensi yang dipilih di atas</p>
+                    <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Tabel Rincian Selisih per Grup</h3>
+                            <p class="text-xs text-slate-500">Klik header kolom untuk mengurutkan (Ascending / Descending) &bull; Filter Selisih (B - A) diterapkan</p>
+                        </div>
+                        <span id="compTableSortInfo" class="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full self-start sm:self-auto">
+                            Urut: Selisih (B - A) (DESC)
+                        </span>
                     </div>
                     <div class="overflow-x-auto w-full">
                         <table class="min-w-full divide-y divide-slate-200 text-left border-collapse">
@@ -833,7 +847,7 @@
         const LS_KEYS = {
             CACHE_PREFIX: 'inv_dash_2026_cache_v4_',
             TIME_PREFIX: 'inv_dash_2026_time_v4_',
-            STATE: 'inv_dash_2026_ui_state_v4',
+            STATE: 'inv_dash_2026_ui_state_v5',
             LINKS: 'inv_dash_2026_links_v4',
             MASTER_URL: 'inv_dash_2026_master_url_v4',
             CRUD_TARGET_URL: 'inv_dash_2026_crud_target_url_v4'
@@ -842,10 +856,12 @@
         // State Memori Aplikasi
         let monthlyLinks = [...FALLBACK_MONTHLY_LINKS];
         let editingLinkId = null;
-        let memoryDataCache = {}; // Menyimpan data bulanan yang sudah dimuat
+        let memoryDataCache = {};
         let rawData = [];
         let filteredData = [];
         let combinedExportRows = [];
+        let lastComparisonRows = [];
+        let lastComparisonLabels = { labelA: 'BULAN A', labelB: 'BULAN B', groupDim: 'GROUP_NAME1', metricDim: 'BALANCE_VALUE' };
         let tableColumns = [];
         let filterOptionsMap = {};
 
@@ -858,10 +874,13 @@
 
         // UI State
         let uiState = {
-            activeView: 'dashboard', // 'dashboard' | 'combined' | 'compare' | 'links'
+            activeView: 'dashboard',
             selectedMonthId: 'JANUARY_2026',
             compareMonthA: 'SEPTEMBER_2026',
             compareMonthB: 'OCTOBER_2026',
+            compareDiffFilter: 'all', // 'all' | 'positive' | 'negative'
+            compSortField: 'diff',    // 'key' | 'valA' | 'valB' | 'diff' | 'pct'
+            compSortDir: 'desc',      // 'asc' | 'desc'
             search: '',
             filters: {
                 PIC: '',
@@ -899,12 +918,10 @@
             applyLeftSidebarState();
             switchView(uiState.activeView, false);
 
-            // Muat daftar link dari master CSV (dengan fallback ke LocalStorage / default)
             await fetchMasterLinksFromCsv(false);
             initMonthSelectors();
             renderCrudLinksTable();
 
-            // Pastikan selectedMonthId valid
             if (!monthlyLinks.some(m => m.id === uiState.selectedMonthId) && monthlyLinks.length > 0) {
                 uiState.selectedMonthId = monthlyLinks[0].id;
             }
@@ -951,6 +968,7 @@
             document.getElementById('chartStackKategori').checked = uiState.chartStackKategori;
             document.getElementById('compGroupDim').value = uiState.compGroupDim;
             document.getElementById('compMetricDim').value = uiState.compMetricDim;
+            document.getElementById('compareDiffFilter').value = uiState.compareDiffFilter || 'all';
             document.getElementById('combSortBy').value = uiState.combSortBy;
             document.getElementById('rowsPerPage').value = uiState.rowsPerPage;
         }
@@ -1292,7 +1310,6 @@
                     colSet.add(cleanKey);
                     obj[cleanKey] = row[rawKey];
                 });
-                // Pastikan kolom PIC selalu terisi (baik header CSV bernama PIC, pic, maupun AR)
                 if (obj.PIC === undefined || String(obj.PIC).trim() === '') {
                     obj.PIC = obj.pic ?? obj.AR ?? obj.ar ?? '';
                 }
@@ -1798,7 +1815,7 @@
         }
 
         // ==========================================
-        // 7. DASHBOARD GABUNGAN (GROUP_NAME1 CEPAT)
+        // 7. DASHBOARD GABUNGAN (RATA-RATA & GROUP_NAME1)
         // ==========================================
         async function buildCombinedDashboard(forceRefresh = false) {
             const validLinks = monthlyLinks.filter(m => m.url && m.url.trim().length > 0);
@@ -1847,7 +1864,7 @@
             let totalRows = 0;
             let loadedMonthsCount = 0;
 
-            const group1Map = {}; // Agregasi khusus GROUP_NAME1
+            const group1Map = {};
             const monthlySeries = [];
 
             validLinks.forEach(m => {
@@ -1887,6 +1904,9 @@
                 });
             });
 
+            const avgBalance = loadedMonthsCount > 0 ? grandBalance / loadedMonthsCount : 0;
+            const avgInvent = loadedMonthsCount > 0 ? grandInvent / loadedMonthsCount : 0;
+
             const group1List = Object.values(group1Map);
             const sortMode = uiState.combSortBy || 'balance_desc';
 
@@ -1903,13 +1923,12 @@
                 sharePct: grandBalance > 0 ? ((item.balance / grandBalance) * 100).toFixed(1) : '0.0'
             }));
 
-            document.getElementById('combScoreBalance').textContent = formatCurrencyIDR(grandBalance);
-            document.getElementById('combScoreInvent').textContent = formatNumber(grandInvent);
+            document.getElementById('combScoreBalance').textContent = formatCurrencyIDR(avgBalance);
+            document.getElementById('combScoreInvent').textContent = formatNumber(avgInvent);
             document.getElementById('combScoreGroup1Count').textContent = formatNumber(group1List.length);
             document.getElementById('combScoreRowsCount').textContent = formatNumber(totalRows);
-            document.getElementById('combScoreMonthsCount').textContent = `Dari ${loadedMonthsCount} periode termuat`;
+            document.getElementById('combScoreMonthsCount').textContent = `Rata-rata dari ${loadedMonthsCount} periode termuat`;
 
-            // Render Tabel Khusus GROUP_NAME1
             const tbody = document.getElementById('combinedGroup1TableBody');
             if (group1List.length === 0) {
                 tbody.innerHTML = `
@@ -1934,7 +1953,6 @@
                 }).join('');
             }
 
-            // Render Grafik Tren Bulanan
             const trendCtx = document.getElementById('combinedTrendChart').getContext('2d');
             if (combinedTrendChartInstance) combinedTrendChartInstance.destroy();
             combinedTrendChartInstance = new Chart(trendCtx, {
@@ -1973,7 +1991,6 @@
                 }
             });
 
-            // Render Grafik Top GROUP_NAME1
             const topG1 = [...group1List].sort((a, b) => b.balance - a.balance).slice(0, 10);
             const g1Ctx = document.getElementById('combinedGroup1Chart').getContext('2d');
             if (combinedGroup1ChartInstance) combinedGroup1ChartInstance.destroy();
@@ -2014,8 +2031,163 @@
         }
 
         // ==========================================
-        // 8. HALAMAN KOMPARASI ANTAR BULAN
+        // 8. HALAMAN KOMPARASI ANTAR BULAN (FILTER SELISIH & SORT)
         // ==========================================
+        function setCompareSort(field) {
+            if (uiState.compSortField === field) {
+                uiState.compSortDir = uiState.compSortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                uiState.compSortField = field;
+                uiState.compSortDir = field === 'key' ? 'asc' : 'desc';
+            }
+            saveStateToLocalStorage();
+            renderComparisonOutput();
+        }
+
+        function getFilteredAndSortedComparisonRows() {
+            const diffFilter = uiState.compareDiffFilter || 'all';
+            const sortField = uiState.compSortField || 'diff';
+            const sortDir = uiState.compSortDir === 'asc' ? 1 : -1;
+
+            const filtered = lastComparisonRows.filter(item => {
+                if (diffFilter === 'positive') return item.diff > 0;
+                if (diffFilter === 'negative') return item.diff < 0;
+                return true;
+            });
+
+            return [...filtered].sort((a, b) => {
+                if (sortField === 'key') {
+                    return a.key.localeCompare(b.key, 'id') * sortDir;
+                }
+                const valA = Number(a[sortField] ?? 0);
+                const valB = Number(b[sortField] ?? 0);
+                return (valA - valB) * sortDir;
+            });
+        }
+
+        function renderComparisonOutput() {
+            const { labelA, labelB, groupDim, metricDim } = lastComparisonLabels;
+            const visibleRows = getFilteredAndSortedComparisonRows();
+            const fmtMetric = (n) => metricDim === 'BALANCE_VALUE' ? formatCurrencyIDR(n) : formatNumber(n);
+
+            // Update Grafik dengan data yang sudah difilter Selisih (B - A)
+            const topChartRows = visibleRows.slice(0, 12);
+            const compCtx = document.getElementById('compareBarChart').getContext('2d');
+            if (compareChartInstance) compareChartInstance.destroy();
+            compareChartInstance = new Chart(compCtx, {
+                type: 'bar',
+                data: {
+                    labels: topChartRows.map(item => item.key),
+                    datasets: [
+                        {
+                            label: labelA,
+                            data: topChartRows.map(item => item.valA),
+                            backgroundColor: '#94a3b8',
+                            borderRadius: 5
+                        },
+                        {
+                            label: labelB,
+                            data: topChartRows.map(item => item.valB),
+                            backgroundColor: '#4f46e5',
+                            borderRadius: 5
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const v = ctx.parsed.y || 0;
+                                    return `${ctx.dataset.label}: ${metricDim === 'BALANCE_VALUE' ? formatCurrencyIDR(v) : formatNumber(v)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { font: { size: 11 }, maxRotation: 35, minRotation: 0 } },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                font: { size: 11 },
+                                callback: (val) => metricDim === 'BALANCE_VALUE'
+                                    ? (Math.abs(val) >= 1e9 ? 'Rp ' + (val / 1e9).toFixed(1) + 'M' : Math.abs(val) >= 1e6 ? 'Rp ' + (val / 1e6).toFixed(0) + 'Jt' : formatCurrencyIDR(val))
+                                    : formatNumber(val)
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Helper ikon sort pada header tabel
+            const renderSortIcon = (field) => {
+                if (uiState.compSortField !== field) {
+                    return `<i class="fa-solid fa-sort text-slate-400 ml-1 text-[10px]"></i>`;
+                }
+                return uiState.compSortDir === 'asc'
+                    ? `<i class="fa-solid fa-sort-up text-indigo-600 ml-1 text-[11px]"></i>`
+                    : `<i class="fa-solid fa-sort-down text-indigo-600 ml-1 text-[11px]"></i>`;
+            };
+
+            const fieldLabelMap = {
+                key: groupDim,
+                valA: labelA,
+                valB: labelB,
+                diff: 'Selisih (B - A)',
+                pct: '% Perubahan'
+            };
+            const sortBadge = document.getElementById('compTableSortInfo');
+            if (sortBadge) {
+                sortBadge.textContent = `Urut: ${fieldLabelMap[uiState.compSortField] || 'Selisih (B - A)'} (${uiState.compSortDir.toUpperCase()})`;
+            }
+
+            document.getElementById('compareTableHead').innerHTML = `
+                <tr>
+                    <th onclick="setCompareSort('key')" class="px-4 py-3.5 cursor-pointer hover:bg-slate-100 select-none transition">
+                        ${escapeHtml(groupDim)}${renderSortIcon('key')}
+                    </th>
+                    <th onclick="setCompareSort('valA')" class="px-4 py-3.5 text-right cursor-pointer hover:bg-slate-100 select-none transition">
+                        ${escapeHtml(labelA)}${renderSortIcon('valA')}
+                    </th>
+                    <th onclick="setCompareSort('valB')" class="px-4 py-3.5 text-right cursor-pointer hover:bg-slate-100 select-none transition">
+                        ${escapeHtml(labelB)}${renderSortIcon('valB')}
+                    </th>
+                    <th onclick="setCompareSort('diff')" class="px-4 py-3.5 text-right cursor-pointer hover:bg-slate-100 select-none transition">
+                        Selisih (B - A)${renderSortIcon('diff')}
+                    </th>
+                    <th onclick="setCompareSort('pct')" class="px-4 py-3.5 text-right cursor-pointer hover:bg-slate-100 select-none transition">
+                        % Perubahan${renderSortIcon('pct')}
+                    </th>
+                </tr>
+            `;
+
+            const compBody = document.getElementById('compareTableBody');
+            if (visibleRows.length === 0) {
+                const filterDesc = uiState.compareDiffFilter === 'positive'
+                    ? 'positif (> 0)'
+                    : (uiState.compareDiffFilter === 'negative' ? 'negatif (< 0)' : '');
+                compBody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Tidak ada data komparasi ${filterDesc} yang cocok.</td></tr>`;
+            } else {
+                compBody.innerHTML = visibleRows.slice(0, 150).map(item => {
+                    const isPos = item.diff >= 0;
+                    const colorClass = isPos ? 'text-emerald-600' : 'text-rose-600';
+                    return `
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3 font-medium text-slate-800">${escapeHtml(item.key)}</td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">${fmtMetric(item.valA)}</td>
+                            <td class="px-4 py-3 text-right font-semibold text-indigo-700 whitespace-nowrap">${fmtMetric(item.valB)}</td>
+                            <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${colorClass}">${isPos ? '+' : ''}${fmtMetric(item.diff)}</td>
+                            <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${colorClass}">${isPos ? '+' : ''}${item.pct.toFixed(1)}%</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
         async function runComparison() {
             const idA = document.getElementById('compareMonthA').value;
             const idB = document.getElementById('compareMonthB').value;
@@ -2093,95 +2265,16 @@
                     allKeys.add(k);
                 });
 
-                const comparisonRows = Array.from(allKeys).map(key => {
+                lastComparisonRows = Array.from(allKeys).map(key => {
                     const valA = mapA[key] || 0;
                     const valB = mapB[key] || 0;
                     const diff = valB - valA;
                     const pct = valA !== 0 ? ((diff / Math.abs(valA)) * 100) : (valB > 0 ? 100 : 0);
                     return { key, valA, valB, diff, pct };
-                }).sort((a, b) => Math.max(Math.abs(b.valA), Math.abs(b.valB)) - Math.max(Math.abs(a.valA), Math.abs(a.valB)));
-
-                const topChartRows = comparisonRows.slice(0, 12);
-                const compCtx = document.getElementById('compareBarChart').getContext('2d');
-                if (compareChartInstance) compareChartInstance.destroy();
-                compareChartInstance = new Chart(compCtx, {
-                    type: 'bar',
-                    data: {
-                        labels: topChartRows.map(item => item.key),
-                        datasets: [
-                            {
-                                label: labelA,
-                                data: topChartRows.map(item => item.valA),
-                                backgroundColor: '#94a3b8',
-                                borderRadius: 5
-                            },
-                            {
-                                label: labelB,
-                                data: topChartRows.map(item => item.valB),
-                                backgroundColor: '#4f46e5',
-                                borderRadius: 5
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        plugins: {
-                            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
-                            tooltip: {
-                                callbacks: {
-                                    label: (ctx) => {
-                                        const v = ctx.parsed.y || 0;
-                                        return `${ctx.dataset.label}: ${metricDim === 'BALANCE_VALUE' ? formatCurrencyIDR(v) : formatNumber(v)}`;
-                                    }
-                                }
-                            }
-                        },
-                        scales: {
-                            x: { ticks: { font: { size: 11 }, maxRotation: 35, minRotation: 0 } },
-                            y: {
-                                beginAtZero: true,
-                                ticks: {
-                                    font: { size: 11 },
-                                    callback: (val) => metricDim === 'BALANCE_VALUE'
-                                        ? (Math.abs(val) >= 1e9 ? 'Rp ' + (val / 1e9).toFixed(1) + 'M' : Math.abs(val) >= 1e6 ? 'Rp ' + (val / 1e6).toFixed(0) + 'Jt' : formatCurrencyIDR(val))
-                                        : formatNumber(val)
-                                }
-                            }
-                        }
-                    }
                 });
 
-                const fmtMetric = (n) => metricDim === 'BALANCE_VALUE' ? formatCurrencyIDR(n) : formatNumber(n);
-                document.getElementById('compareTableHead').innerHTML = `
-                    <tr>
-                        <th class="px-4 py-3.5">${escapeHtml(groupDim)}</th>
-                        <th class="px-4 py-3.5 text-right">${escapeHtml(labelA)}</th>
-                        <th class="px-4 py-3.5 text-right">${escapeHtml(labelB)}</th>
-                        <th class="px-4 py-3.5 text-right">Selisih (B - A)</th>
-                        <th class="px-4 py-3.5 text-right">% Perubahan</th>
-                    </tr>
-                `;
-
-                const compBody = document.getElementById('compareTableBody');
-                if (comparisonRows.length === 0) {
-                    compBody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Tidak ada data untuk dikomparasi.</td></tr>`;
-                } else {
-                    compBody.innerHTML = comparisonRows.slice(0, 100).map(item => {
-                        const isPos = item.diff >= 0;
-                        const colorClass = isPos ? 'text-emerald-600' : 'text-rose-600';
-                        return `
-                            <tr class="hover:bg-slate-50 transition">
-                                <td class="px-4 py-3 font-medium text-slate-800">${escapeHtml(item.key)}</td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap">${fmtMetric(item.valA)}</td>
-                                <td class="px-4 py-3 text-right font-semibold text-indigo-700 whitespace-nowrap">${fmtMetric(item.valB)}</td>
-                                <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${colorClass}">${isPos ? '+' : ''}${fmtMetric(item.diff)}</td>
-                                <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${colorClass}">${isPos ? '+' : ''}${item.pct.toFixed(1)}%</td>
-                            </tr>
-                        `;
-                    }).join('');
-                }
+                lastComparisonLabels = { labelA, labelB, groupDim, metricDim };
+                renderComparisonOutput();
             } catch (err) {
                 console.error(err);
                 showStatus(`Gagal menjalankan komparasi: ${err.message}`, 'error');
@@ -2342,7 +2435,6 @@
             };
 
             try {
-                // Jika target adalah publish CSV read-only Google Sheets, beri tahu dengan jelas
                 if (targetUrl.includes('/pub?') && targetUrl.includes('output=csv')) {
                     showStatus('Link tujuan berformat CSV (read-only). Data CRUD sudah tersimpan di Local Storage & siap dihubungkan ke endpoint POST/Apps Script.', 'info');
                     return;
@@ -2540,6 +2632,11 @@
             document.getElementById('btnRunCompare').addEventListener('click', () => runComparison());
             document.getElementById('compareMonthA').addEventListener('change', () => runComparison());
             document.getElementById('compareMonthB').addEventListener('change', () => runComparison());
+            document.getElementById('compareDiffFilter').addEventListener('change', (e) => {
+                uiState.compareDiffFilter = e.target.value;
+                saveStateToLocalStorage();
+                renderComparisonOutput();
+            });
             document.getElementById('compGroupDim').addEventListener('change', (e) => {
                 uiState.compGroupDim = e.target.value;
                 saveStateToLocalStorage();
