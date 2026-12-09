@@ -468,7 +468,7 @@
 
                     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Top GROUP_NAME1 (Balance Value)</h3>
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Top GROUP_NAME1 (Rata-Rata Balance Value)</h3>
                             <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600">GROUP_NAME1</span>
                         </div>
                         <div class="relative h-72 w-full">
@@ -482,7 +482,7 @@
                     <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h3 class="text-base sm:text-lg font-bold text-slate-900">Tabel Ringkasan GROUP_NAME1 (Gabungan)</h3>
-                            <p class="text-xs sm:text-sm text-slate-500">Hanya menampilkan agregasi per <code class="bg-slate-100 px-1.5 py-0.5 rounded">GROUP_NAME1</code> agar proses rendering jauh lebih cepat</p>
+                            <p class="text-xs sm:text-sm text-slate-500">Hanya menampilkan agregasi per <code class="bg-slate-100 px-1.5 py-0.5 rounded">GROUP_NAME1</code> (nilai rata-rata per periode termuat) agar proses rendering jauh lebih cepat</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button id="btnDownloadExcelCombined" type="button" title="Unduh ringkasan GROUP_NAME1 gabungan ke format Excel (.xls)" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center space-x-1.5 shadow-sm">
@@ -493,8 +493,8 @@
                             <div class="flex items-center space-x-2">
                                 <label for="combSortBy" class="text-xs font-semibold text-slate-500">Urutkan:</label>
                                 <select id="combSortBy" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-indigo-700 bg-slate-50 outline-none">
-                                    <option value="balance_desc">Balance Value (Tertinggi)</option>
-                                    <option value="invent_desc">Invent (Tertinggi)</option>
+                                    <option value="balance_desc">Rata-Rata Balance Value (Tertinggi)</option>
+                                    <option value="invent_desc">Rata-Rata Invent (Tertinggi)</option>
                                     <option value="name_asc">Nama GROUP_NAME1 (A-Z)</option>
                                 </select>
                             </div>
@@ -507,8 +507,8 @@
                                 <tr>
                                     <th class="px-4 py-3.5">#</th>
                                     <th class="px-4 py-3.5">GROUP_NAME1</th>
-                                    <th class="px-4 py-3.5 text-right">Total Balance Value</th>
-                                    <th class="px-4 py-3.5 text-right">Total Invent</th>
+                                    <th class="px-4 py-3.5 text-right">Rata-Rata Balance Value</th>
+                                    <th class="px-4 py-3.5 text-right">Rata-Rata Invent</th>
                                     <th class="px-4 py-3.5 text-right">Kontribusi Saldo</th>
                                     <th class="px-4 py-3.5 text-center">Jumlah Baris</th>
                                 </tr>
@@ -543,18 +543,18 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-                        <div class="lg:col-span-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                        <div class="lg:col-span-3">
                             <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Bulan Awal (Base)</label>
                             <select id="compareMonthA" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
                         </div>
 
-                        <div class="lg:col-span-2">
+                        <div class="lg:col-span-3">
                             <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Bulan Pembanding (Target)</label>
                             <select id="compareMonthB" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
                         </div>
 
-                        <div>
+                        <div class="lg:col-span-2">
                             <label for="compareDiffFilter" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Selisih (B - A)</label>
                             <select id="compareDiffFilter" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
                                 <option value="all">Semua</option>
@@ -563,7 +563,14 @@
                             </select>
                         </div>
 
-                        <div>
+                        <div class="lg:col-span-2">
+                            <label for="comparePicFilter" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Filter PIC</label>
+                            <select id="comparePicFilter" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+                                <option value="">Semua PIC</option>
+                            </select>
+                        </div>
+
+                        <div class="lg:col-span-2">
                             <button id="btnRunCompare" type="button" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition flex items-center justify-center space-x-2 shadow-sm">
                                 <i id="compareSpinner" class="fa-solid fa-arrows-rotate"></i>
                                 <span>Bandingkan</span>
@@ -650,7 +657,7 @@
                     <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
                             <h3 class="text-base font-bold text-slate-900">Tabel Rincian Selisih per Grup</h3>
-                            <p class="text-xs text-slate-500">Klik header kolom untuk mengurutkan (Ascending / Descending) &bull; Filter Selisih (B - A) diterapkan</p>
+                            <p class="text-xs text-slate-500">Klik header kolom untuk mengurutkan (Ascending / Descending) &bull; Filter Selisih (B - A) & PIC diterapkan</p>
                         </div>
                         <span id="compTableSortInfo" class="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full self-start sm:self-auto">
                             Urut: Selisih (B - A) (DESC)
@@ -819,7 +826,6 @@
         // ==========================================
         const DEFAULT_MASTER_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSHagY8BoSFPOVI-7k-RMZPrjUtn3S3_9-EJ5Iz4AdB0lUIeC_kCLPepUhrmH_u6VwvVcgmx6S3Al7X/pub?gid=0&single=true&output=csv';
 
-        // Fallback awal bila master CSV belum sempat terambil pertama kali
         const FALLBACK_MONTHLY_LINKS = [
             { id: 'JANUARY_2026', bulan: 'JANUARY', tahun: '2026', url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSGhg9MQAv4JMusNXHFAXRxxGA-rjENGsPGn1zjbLGnqHYcnSo0LQcpoYNmz0r-pQ/pub?gid=113512134&single=true&output=csv' },
             { id: 'FEBRUARY_2026', bulan: 'FEBRUARY', tahun: '2026', url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS-d5ALnPWrrAl4Zr1v_ZJ_Rmceco8k0uXaLtUO65utATAR2SWoxfIGoFznINeBCQ/pub?gid=633035985&single=true&output=csv' },
@@ -847,7 +853,7 @@
         const LS_KEYS = {
             CACHE_PREFIX: 'inv_dash_2026_cache_v4_',
             TIME_PREFIX: 'inv_dash_2026_time_v4_',
-            STATE: 'inv_dash_2026_ui_state_v5',
+            STATE: 'inv_dash_2026_ui_state_v6',
             LINKS: 'inv_dash_2026_links_v4',
             MASTER_URL: 'inv_dash_2026_master_url_v4',
             CRUD_TARGET_URL: 'inv_dash_2026_crud_target_url_v4'
@@ -879,6 +885,7 @@
             compareMonthA: 'SEPTEMBER_2026',
             compareMonthB: 'OCTOBER_2026',
             compareDiffFilter: 'all', // 'all' | 'positive' | 'negative'
+            comparePicFilter: '',     // '' = Semua PIC
             compSortField: 'diff',    // 'key' | 'valA' | 'valB' | 'diff' | 'pct'
             compSortDir: 'desc',      // 'asc' | 'desc'
             search: '',
@@ -1802,16 +1809,16 @@
         }
 
         function downloadCombinedExcel() {
-            const headers = ['#', 'GROUP_NAME1', 'Total Balance Value', 'Total Invent', 'Kontribusi Saldo (%)', 'Jumlah Baris'];
+            const headers = ['#', 'GROUP_NAME1', 'Rata-Rata Balance Value', 'Rata-Rata Invent', 'Kontribusi Saldo (%)', 'Jumlah Baris'];
             const matrix = combinedExportRows.map((item, idx) => [
                 idx + 1,
                 item.group1,
-                item.balance,
-                item.invent,
+                item.avgBalance,
+                item.avgInvent,
                 Number(item.sharePct || 0),
                 item.count
             ]);
-            triggerExcelDownload('Gabungan_GROUP_NAME1', headers, matrix, 'Gabungan_GROUP_NAME1');
+            triggerExcelDownload('Gabungan_GROUP_NAME1_RataRata', headers, matrix, 'Gabungan_GROUP_NAME1_RataRata');
         }
 
         // ==========================================
@@ -1904,18 +1911,24 @@
                 });
             });
 
+            const divisor = loadedMonthsCount > 0 ? loadedMonthsCount : 1;
             const avgBalance = loadedMonthsCount > 0 ? grandBalance / loadedMonthsCount : 0;
             const avgInvent = loadedMonthsCount > 0 ? grandInvent / loadedMonthsCount : 0;
 
-            const group1List = Object.values(group1Map);
+            const group1List = Object.values(group1Map).map(item => ({
+                ...item,
+                avgBalance: loadedMonthsCount > 0 ? item.balance / divisor : 0,
+                avgInvent: loadedMonthsCount > 0 ? item.invent / divisor : 0
+            }));
+
             const sortMode = uiState.combSortBy || 'balance_desc';
 
             if (sortMode === 'invent_desc') {
-                group1List.sort((a, b) => b.invent - a.invent);
+                group1List.sort((a, b) => b.avgInvent - a.avgInvent);
             } else if (sortMode === 'name_asc') {
                 group1List.sort((a, b) => a.group1.localeCompare(b.group1, 'id'));
             } else {
-                group1List.sort((a, b) => b.balance - a.balance);
+                group1List.sort((a, b) => b.avgBalance - a.avgBalance);
             }
 
             combinedExportRows = group1List.map(item => ({
@@ -1944,8 +1957,8 @@
                         <tr class="hover:bg-slate-50 transition">
                             <td class="px-4 py-3 text-xs font-semibold text-slate-400">${idx + 1}</td>
                             <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(item.group1)}</td>
-                            <td class="px-4 py-3 text-right font-semibold text-emerald-700 whitespace-nowrap">${formatCurrencyIDR(item.balance)}</td>
-                            <td class="px-4 py-3 text-right font-medium text-indigo-700 whitespace-nowrap">${formatNumber(item.invent)}</td>
+                            <td class="px-4 py-3 text-right font-semibold text-emerald-700 whitespace-nowrap">${formatCurrencyIDR(item.avgBalance)}</td>
+                            <td class="px-4 py-3 text-right font-medium text-indigo-700 whitespace-nowrap">${formatNumber(item.avgInvent)}</td>
                             <td class="px-4 py-3 text-right text-xs font-semibold text-slate-600">${item.sharePct}%</td>
                             <td class="px-4 py-3 text-center text-xs text-slate-500">${formatNumber(item.count)}</td>
                         </tr>
@@ -1991,7 +2004,8 @@
                 }
             });
 
-            const topG1 = [...group1List].sort((a, b) => b.balance - a.balance).slice(0, 10);
+            // Grafik Top GROUP_NAME1 menggunakan Rata-Rata Balance Value
+            const topG1 = [...group1List].sort((a, b) => b.avgBalance - a.avgBalance).slice(0, 10);
             const g1Ctx = document.getElementById('combinedGroup1Chart').getContext('2d');
             if (combinedGroup1ChartInstance) combinedGroup1ChartInstance.destroy();
             combinedGroup1ChartInstance = new Chart(g1Ctx, {
@@ -1999,8 +2013,8 @@
                 data: {
                     labels: topG1.map(g => g.group1),
                     datasets: [{
-                        label: 'Total Balance Value',
-                        data: topG1.map(g => g.balance),
+                        label: 'Rata-Rata Balance Value',
+                        data: topG1.map(g => g.avgBalance),
                         backgroundColor: '#10b981',
                         borderRadius: 6
                     }]
@@ -2012,7 +2026,7 @@
                         legend: { display: false },
                         tooltip: {
                             callbacks: {
-                                label: (ctx) => `Balance Value: ${formatCurrencyIDR(ctx.parsed.y || 0)}`
+                                label: (ctx) => `Rata-Rata Balance Value: ${formatCurrencyIDR(ctx.parsed.y || 0)}`
                             }
                         }
                     },
@@ -2031,8 +2045,32 @@
         }
 
         // ==========================================
-        // 8. HALAMAN KOMPARASI ANTAR BULAN (FILTER SELISIH & SORT)
+        // 8. HALAMAN KOMPARASI ANTAR BULAN (FILTER SELISIH, PIC & SORT)
         // ==========================================
+        function populateComparePicOptions(rowsA, rowsB) {
+            const picSelect = document.getElementById('comparePicFilter');
+            if (!picSelect) return;
+
+            const picSet = new Set();
+            [...rowsA, ...rowsB].forEach(r => {
+                const p = String(r.PIC ?? '').trim();
+                if (p) picSet.add(p);
+            });
+
+            const sortedPics = Array.from(picSet).sort((a, b) => a.localeCompare(b, 'id'));
+            const currentPic = uiState.comparePicFilter || '';
+
+            picSelect.innerHTML = `<option value="">Semua PIC</option>` +
+                sortedPics.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+
+            if (currentPic && sortedPics.includes(currentPic)) {
+                picSelect.value = currentPic;
+            } else {
+                picSelect.value = '';
+                uiState.comparePicFilter = '';
+            }
+        }
+
         function setCompareSort(field) {
             if (uiState.compSortField === field) {
                 uiState.compSortDir = uiState.compSortDir === 'asc' ? 'desc' : 'asc';
@@ -2070,7 +2108,6 @@
             const visibleRows = getFilteredAndSortedComparisonRows();
             const fmtMetric = (n) => metricDim === 'BALANCE_VALUE' ? formatCurrencyIDR(n) : formatNumber(n);
 
-            // Update Grafik dengan data yang sudah difilter Selisih (B - A)
             const topChartRows = visibleRows.slice(0, 12);
             const compCtx = document.getElementById('compareBarChart').getContext('2d');
             if (compareChartInstance) compareChartInstance.destroy();
@@ -2123,7 +2160,6 @@
                 }
             });
 
-            // Helper ikon sort pada header tabel
             const renderSortIcon = (field) => {
                 if (uiState.compSortField !== field) {
                     return `<i class="fa-solid fa-sort text-slate-400 ml-1 text-[10px]"></i>`;
@@ -2217,8 +2253,20 @@
                 document.getElementById('compLabelMonthB1').textContent = labelB;
                 document.getElementById('compLabelMonthB2').textContent = labelB;
 
-                const rowsA = bundleA.rows.filter(rowMatchesActiveFilters);
-                const rowsB = bundleB.rows.filter(rowMatchesActiveFilters);
+                const baseRowsA = bundleA.rows.filter(rowMatchesActiveFilters);
+                const baseRowsB = bundleB.rows.filter(rowMatchesActiveFilters);
+
+                // Isi dropdown Filter PIC di tab Komparasi
+                populateComparePicOptions(baseRowsA, baseRowsB);
+
+                const selectedCompPic = (uiState.comparePicFilter || '').trim().toLowerCase();
+                const filterByCompPic = (r) => {
+                    if (!selectedCompPic) return true;
+                    return String(r.PIC ?? '').trim().toLowerCase() === selectedCompPic;
+                };
+
+                const rowsA = baseRowsA.filter(filterByCompPic);
+                const rowsB = baseRowsB.filter(filterByCompPic);
 
                 const sumBalanceA = rowsA.reduce((acc, r) => acc + r._BALANCE_NUM, 0);
                 const sumBalanceB = rowsB.reduce((acc, r) => acc + r._BALANCE_NUM, 0);
@@ -2599,6 +2647,10 @@
                     if (clr) clr.classList.add('hidden');
                 });
 
+                uiState.comparePicFilter = '';
+                const compPicSel = document.getElementById('comparePicFilter');
+                if (compPicSel) compPicSel.value = '';
+
                 uiState.currentPage = 1;
                 applyFiltersAndRender();
                 if (uiState.activeView === 'compare') runComparison();
@@ -2636,6 +2688,11 @@
                 uiState.compareDiffFilter = e.target.value;
                 saveStateToLocalStorage();
                 renderComparisonOutput();
+            });
+            document.getElementById('comparePicFilter').addEventListener('change', (e) => {
+                uiState.comparePicFilter = e.target.value;
+                saveStateToLocalStorage();
+                runComparison();
             });
             document.getElementById('compGroupDim').addEventListener('change', (e) => {
                 uiState.compGroupDim = e.target.value;
