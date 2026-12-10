@@ -101,7 +101,10 @@
     <!-- Filter & Search Card -->
     <section class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200 space-y-3">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold text-slate-800">Pencarian &amp; Filter</h2>
+        <div>
+          <h2 class="text-sm font-semibold text-slate-800">Pencarian &amp; Filter</h2>
+          <p id="waktuKirimColBadge" class="text-[11px] text-slate-400">Kolom Waktu_Kirim: mendeteksi...</p>
+        </div>
         <button
           id="resetFilterBtn"
           type="button"
@@ -154,6 +157,70 @@
           <select id="filterCatatan" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
             <option value="">Semua Catatan</option>
           </select>
+        </div>
+      </div>
+
+      <!-- Filter Waktu_Kirim: By Date & By Time -->
+      <div class="pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+            Filter Waktu_Kirim (Tanggal &amp; Jam — Format Sheet: M/D/YYYY HH:mm:ss)
+          </span>
+          <button
+            id="clearWaktuBtn"
+            type="button"
+            class="text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+          >
+            Bersihkan Tanggal &amp; Jam
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div>
+            <label for="filterDateFrom" class="block text-[11px] font-semibold text-slate-600 mb-1">
+              Dari Tanggal (Date)
+            </label>
+            <input
+              id="filterDateFrom"
+              type="date"
+              class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="filterDateTo" class="block text-[11px] font-semibold text-slate-600 mb-1">
+              Sampai Tanggal (Date)
+            </label>
+            <input
+              id="filterDateTo"
+              type="date"
+              class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="filterTimeFrom" class="block text-[11px] font-semibold text-slate-600 mb-1">
+              Dari Jam (Time)
+            </label>
+            <input
+              id="filterTimeFrom"
+              type="time"
+              step="1"
+              class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="filterTimeTo" class="block text-[11px] font-semibold text-slate-600 mb-1">
+              Sampai Jam (Time)
+            </label>
+            <input
+              id="filterTimeTo"
+              type="time"
+              step="1"
+              class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
         </div>
       </div>
     </section>
@@ -246,6 +313,7 @@
       headers: [],
       filteredRows: [],
       cols: {
+        waktuKirim: null,
         update: null,
         rak: null,
         pic: null,
@@ -256,7 +324,11 @@
         search: "",
         rak: "",
         pic: "",
-        catatan: ""
+        catatan: "",
+        dateFrom: "",
+        dateTo: "",
+        timeFrom: "",
+        timeTo: ""
       },
       sort: {
         key: null,
@@ -277,6 +349,7 @@
       exportExcelBtn: document.getElementById("exportExcelBtn"),
       tableExportExcelBtn: document.getElementById("tableExportExcelBtn"),
       alertBox: document.getElementById("alertBox"),
+      waktuKirimColBadge: document.getElementById("waktuKirimColBadge"),
       scTotalRows: document.getElementById("scTotalRows"),
       scTotalSub: document.getElementById("scTotalSub"),
       scTotalSelisihHarga: document.getElementById("scTotalSelisihHarga"),
@@ -288,6 +361,11 @@
       filterRak: document.getElementById("filterRak"),
       filterPic: document.getElementById("filterPic"),
       filterCatatan: document.getElementById("filterCatatan"),
+      filterDateFrom: document.getElementById("filterDateFrom"),
+      filterDateTo: document.getElementById("filterDateTo"),
+      filterTimeFrom: document.getElementById("filterTimeFrom"),
+      filterTimeTo: document.getElementById("filterTimeTo"),
+      clearWaktuBtn: document.getElementById("clearWaktuBtn"),
       resetFilterBtn: document.getElementById("resetFilterBtn"),
       chartBarBtn: document.getElementById("chartBarBtn"),
       chartDoughnutBtn: document.getElementById("chartDoughnutBtn"),
@@ -339,7 +417,19 @@
         "total selisih"
       ]);
 
-      const update = findByPatterns([
+      const waktuKirim = findByPatterns([
+        "waktu kirim",
+        "waktu_kirim",
+        "waktukirim",
+        "timestamp",
+        "waktu",
+        "tanggal",
+        "tgl",
+        "date",
+        "update"
+      ]);
+
+      const update = waktuKirim || findByPatterns([
         "update",
         "timestamp",
         "waktu",
@@ -376,7 +466,7 @@
         "remark"
       ]);
 
-      return { update, rak, pic, catatan, selisihHarga };
+      return { waktuKirim, update, rak, pic, catatan, selisihHarga };
     }
 
     // Parsing angka/rupiah secara aman
@@ -433,51 +523,163 @@
       return `${sign}Rp ${absVal.toLocaleString("id-ID")}`;
     }
 
-    // Parsing tanggal/timestamp (mendukung dd/mm/yyyy, yyyy-mm-dd, dan timestamp Google Forms)
-    function parseUpdateDate(val) {
-      if (!val) return NaN;
-      if (val instanceof Date) return val.getTime();
+    // Ekstrak Date (YYYY-MM-DD), Time (HH:MM:SS), dan timestamp dari format sheet M/D/YYYY HH:mm:ss (contoh: 12/9/2026 16:54:23)
+    function parseWaktuKirimParts(val) {
+      if (val === null || val === undefined) return { dateStr: "", timeStr: "", ts: NaN };
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const dateStr = `${val.getFullYear()}-${pad(val.getMonth() + 1)}-${pad(val.getDate())}`;
+        const timeStr = `${pad(val.getHours())}:${pad(val.getMinutes())}:${pad(val.getSeconds())}`;
+        return { dateStr, timeStr, ts: val.getTime() };
+      }
+
       const s = String(val).trim();
-      if (!s) return NaN;
+      if (!s) return { dateStr: "", timeStr: "", ts: NaN };
 
-      // Format dd/mm/yyyy atau dd-mm-yyyy (opsional jam:menit:detik)
-      const dmyMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
-      if (dmyMatch) {
-        const part1 = parseInt(dmyMatch[1], 10);
-        const part2 = parseInt(dmyMatch[2], 10);
-        let year = parseInt(dmyMatch[3], 10);
+      const pad = (n) => String(n).padStart(2, "0");
+
+      // Pola 1: A/B/YYYY atau A-B-YYYY (opsional jam:menit:detik, mendukung 12/9/2026 16:54:23)
+      // Default format spreadsheet: M/D/YYYY (Bulan/Tanggal/Tahun). Jika angka pertama > 12 otomatis dibaca D/M/YYYY.
+      const slashMatch = s.match(
+        /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[T\s]+(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?)?(?:\s*(AM|PM))?$/i
+      );
+      if (slashMatch) {
+        const first = parseInt(slashMatch[1], 10);
+        const second = parseInt(slashMatch[2], 10);
+        let year = parseInt(slashMatch[3], 10);
         if (year < 100) year += 2000;
-        const hour = dmyMatch[4] ? parseInt(dmyMatch[4], 10) : 0;
-        const min = dmyMatch[5] ? parseInt(dmyMatch[5], 10) : 0;
-        const sec = dmyMatch[6] ? parseInt(dmyMatch[6], 10) : 0;
 
-        // Jika part1 > 12 pasti tanggal (DD/MM/YYYY); jika tidak, tetap prioritaskan DD/MM/YYYY (format Indonesia)
-        const day = part2 > 12 ? part2 : part1;
-        const month = (part2 > 12 ? part1 : part2) - 1;
+        let month;
+        let day;
+        if (first > 12 && second <= 12) {
+          day = first;
+          month = second - 1;
+        } else {
+          // Format M/D/YYYY seperti 12/9/2026 -> bulan 12 (Desember), tanggal 9
+          month = first - 1;
+          day = second;
+        }
 
-        const ts = new Date(year, month, day, hour, min, sec).getTime();
-        if (!Number.isNaN(ts)) return ts;
+        let hour = slashMatch[4] ? parseInt(slashMatch[4], 10) : 0;
+        const min = slashMatch[5] ? parseInt(slashMatch[5], 10) : 0;
+        const sec = slashMatch[6] ? parseInt(slashMatch[6], 10) : 0;
+        const ampm = (slashMatch[7] || "").toUpperCase();
+
+        if (ampm === "PM" && hour < 12) hour += 12;
+        if (ampm === "AM" && hour === 12) hour = 0;
+
+        const dt = new Date(year, month, day, hour, min, sec);
+        if (!Number.isNaN(dt.getTime())) {
+          const hasTime = Boolean(slashMatch[4]);
+          return {
+            dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
+            timeStr: hasTime ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}` : "",
+            ts: dt.getTime()
+          };
+        }
+      }
+
+      // Pola 2: YYYY-MM-DD atau YYYY/MM/DD (opsional jam)
+      const ymdMatch = s.match(
+        /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s]+(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?)?/
+      );
+      if (ymdMatch) {
+        const year = parseInt(ymdMatch[1], 10);
+        const month = parseInt(ymdMatch[2], 10) - 1;
+        const day = parseInt(ymdMatch[3], 10);
+        const hour = ymdMatch[4] ? parseInt(ymdMatch[4], 10) : 0;
+        const min = ymdMatch[5] ? parseInt(ymdMatch[5], 10) : 0;
+        const sec = ymdMatch[6] ? parseInt(ymdMatch[6], 10) : 0;
+        const dt = new Date(year, month, day, hour, min, sec);
+        if (!Number.isNaN(dt.getTime())) {
+          const hasTime = Boolean(ymdMatch[4]);
+          return {
+            dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
+            timeStr: hasTime ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}` : "",
+            ts: dt.getTime()
+          };
+        }
+      }
+
+      // Pola 3: Hanya jam (misal 16:54:23 atau 16:54)
+      const timeOnlyMatch = s.match(/^(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?$/);
+      if (timeOnlyMatch) {
+        const hour = parseInt(timeOnlyMatch[1], 10);
+        const min = parseInt(timeOnlyMatch[2], 10);
+        const sec = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
+        return {
+          dateStr: "",
+          timeStr: `${pad(hour)}:${pad(min)}:${pad(sec)}`,
+          ts: NaN
+        };
       }
 
       const parsed = Date.parse(s);
-      return Number.isNaN(parsed) ? NaN : parsed;
+      if (!Number.isNaN(parsed)) {
+        const dt = new Date(parsed);
+        return {
+          dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
+          timeStr: `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`,
+          ts: dt.getTime()
+        };
+      }
+
+      return { dateStr: "", timeStr: "", ts: NaN };
+    }
+
+    function normalizeTimeFilter(t) {
+      if (!t) return "";
+      const parts = t.split(":");
+      if (parts.length === 2) return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}:00`;
+      if (parts.length >= 3) return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}:${parts[2].padStart(2, "0")}`;
+      return t;
+    }
+
+    function matchesWaktuKirimFilter(row) {
+      const { dateFrom, dateTo, timeFrom, timeTo } = state.filters;
+      if (!dateFrom && !dateTo && !timeFrom && !timeTo) return true;
+
+      const targetCol = state.cols.waktuKirim || state.cols.update;
+      if (!targetCol) return false;
+
+      const parts = parseWaktuKirimParts(row[targetCol]);
+
+      if (dateFrom || dateTo) {
+        if (!parts.dateStr) return false;
+        if (dateFrom && parts.dateStr < dateFrom) return false;
+        if (dateTo && parts.dateStr > dateTo) return false;
+      }
+
+      if (timeFrom || timeTo) {
+        if (!parts.timeStr) return false;
+        const fromNorm = timeFrom ? normalizeTimeFilter(timeFrom) : "";
+        const toNorm = timeTo ? normalizeTimeFilter(timeTo) : "";
+        if (fromNorm && parts.timeStr < fromNorm) return false;
+        if (toNorm && parts.timeStr > toNorm) return false;
+      }
+
+      return true;
+    }
+
+    function parseUpdateDate(val) {
+      return parseWaktuKirimParts(val).ts;
     }
 
     function sortRows(rows, key, dir) {
       const factor = dir === "asc" ? 1 : -1;
-      const isUpdateCol = state.cols.update && key === state.cols.update;
+      const isDateCol = (state.cols.waktuKirim && key === state.cols.waktuKirim) ||
+                        (state.cols.update && key === state.cols.update);
       const isSelisihCol = state.cols.selisihHarga && key === state.cols.selisihHarga;
 
       return [...rows].sort((a, b) => {
         const valA = a[key];
         const valB = b[key];
 
-        if (isUpdateCol) {
+        if (isDateCol) {
           const tA = parseUpdateDate(valA);
           const tB = parseUpdateDate(valB);
           if (!Number.isNaN(tA) && !Number.isNaN(tB)) {
             if (tA !== tB) return (tA - tB) * factor;
-            // Jika waktu update sama, baris paling bawah di Google Sheets dianggap lebih baru
             return (a.__rowIndex - b.__rowIndex) * factor;
           }
           if (Number.isNaN(tA) && !Number.isNaN(tB)) return 1;
@@ -555,6 +757,9 @@
         if (state.cols.catatan && state.filters.catatan) {
           if (String(row[state.cols.catatan] ?? "").trim() !== state.filters.catatan) return false;
         }
+        if (!matchesWaktuKirimFilter(row)) {
+          return false;
+        }
         if (q) {
           const haystack = state.headers
             .map((h) => String(row[h] ?? ""))
@@ -569,7 +774,6 @@
       if (sortKey) {
         result = sortRows(result, sortKey, state.sort.dir);
       } else {
-        // Fallback: baris paling bawah di sheet (index terbesar) dianggap update terakhir -> taruh paling atas
         result = [...result].sort((a, b) => b.__rowIndex - a.__rowIndex);
       }
 
@@ -812,7 +1016,6 @@
       el.nextPageBtn.disabled = page >= totalPages;
     }
 
-    // Export data terfilter (dengan urutan update terbaru di atas) ke file Excel (.xlsx)
     function exportToExcel() {
       if (!state.filteredRows.length || !state.headers.length) {
         showAlert("Tidak ada data yang tersedia untuk diexport ke Excel.", "warn");
@@ -838,7 +1041,6 @@
 
       const worksheet = XLSX.utils.json_to_sheet(exportData, { header: state.headers });
 
-      // Atur lebar kolom otomatis agar rapi saat dibuka di Excel
       worksheet["!cols"] = state.headers.map((h) => {
         const maxLen = Math.max(
           h.length,
@@ -906,6 +1108,11 @@
         state.sort.key = state.cols.update || null;
         state.sort.dir = "desc";
 
+        const detectedTimeCol = state.cols.waktuKirim || state.cols.update;
+        el.waktuKirimColBadge.textContent = detectedTimeCol
+          ? `Kolom Waktu_Kirim terdeteksi: "${detectedTimeCol}"`
+          : "Kolom Waktu_Kirim tidak ditemukan di header CSV";
+
         populateFilterOptions(cleanRows);
         applyFiltersAndRender();
 
@@ -926,6 +1133,17 @@
         el.refreshBtn.disabled = false;
         el.refreshIcon.classList.remove("animate-spin");
       }
+    }
+
+    function clearWaktuFilters() {
+      state.filters.dateFrom = "";
+      state.filters.dateTo = "";
+      state.filters.timeFrom = "";
+      state.filters.timeTo = "";
+      el.filterDateFrom.value = "";
+      el.filterDateTo.value = "";
+      el.filterTimeFrom.value = "";
+      el.filterTimeTo.value = "";
     }
 
     // Event Listeners
@@ -962,13 +1180,48 @@
       applyFiltersAndRender();
     });
 
+    el.filterDateFrom.addEventListener("change", (e) => {
+      state.filters.dateFrom = e.target.value;
+      applyFiltersAndRender();
+    });
+
+    el.filterDateTo.addEventListener("change", (e) => {
+      state.filters.dateTo = e.target.value;
+      applyFiltersAndRender();
+    });
+
+    el.filterTimeFrom.addEventListener("change", (e) => {
+      state.filters.timeFrom = e.target.value;
+      applyFiltersAndRender();
+    });
+
+    el.filterTimeTo.addEventListener("change", (e) => {
+      state.filters.timeTo = e.target.value;
+      applyFiltersAndRender();
+    });
+
+    el.clearWaktuBtn.addEventListener("click", () => {
+      clearWaktuFilters();
+      applyFiltersAndRender();
+    });
+
     el.resetFilterBtn.addEventListener("click", () => {
-      state.filters = { search: "", rak: "", pic: "", catatan: "" };
+      state.filters = {
+        search: "",
+        rak: "",
+        pic: "",
+        catatan: "",
+        dateFrom: "",
+        dateTo: "",
+        timeFrom: "",
+        timeTo: ""
+      };
       el.searchInput.value = "";
       el.clearSearchBtn.classList.add("hidden");
       el.filterRak.value = "";
       el.filterPic.value = "";
       el.filterCatatan.value = "";
+      clearWaktuFilters();
       state.sort.key = state.cols.update || null;
       state.sort.dir = "desc";
       applyFiltersAndRender();
