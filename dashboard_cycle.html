@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dashboard Stok Opname &amp; Master Produk</title>
+  <title>Master Produk &amp; Sinkronisasi Google Sheets</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <!-- Library SheetJS untuk Baca & Export ke Excel (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     body {
@@ -20,56 +19,50 @@
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
     }
-    th {
-      white-space: nowrap;
-      user-select: none;
-    }
-    td {
+    th, td {
       white-space: nowrap;
     }
   </style>
 </head>
 <body class="min-h-screen pb-10">
-  <!-- Header -->
+  <!-- Top Navbar -->
   <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0">
-        <h1 class="text-base sm:text-xl font-bold tracking-tight truncate">
-          Dashboard Stok Opname
-        </h1>
+        <div class="flex items-center gap-2">
+          <h1 id="pageMainTitle" class="text-base sm:text-xl font-bold tracking-tight truncate">
+            Master Produk (template_master_produk)
+          </h1>
+          <span class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-semibold uppercase rounded bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">
+            Live Sync doPost
+          </span>
+        </div>
         <p id="syncStatus" class="text-[11px] sm:text-xs text-slate-300 truncate">
-          Memuat data dari Google Sheets...
+          Menyiapkan koneksi data...
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <!-- Tombol Modul Upload Master Produk -->
         <button
-          id="openMasterModuleBtn"
+          id="switchToMasterBtn"
           type="button"
-          class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer"
+          class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-          <span>Modul Master Produk</span>
+          <span>Master Produk</span>
         </button>
 
         <button
-          id="exportExcelBtn"
+          id="switchToSoBtn"
           type="button"
-          class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-40 disabled:pointer-events-none text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer"
+          class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
-          </svg>
-          <span>Export Excel</span>
+          <span>Dashboard Stok Opname</span>
         </button>
 
         <button
           id="refreshBtn"
           type="button"
-          class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer"
+          class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer"
         >
           <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -81,299 +74,86 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
-    <!-- Alert / Info Bar -->
-    <div id="alertBox" class="hidden rounded-xl px-3.5 py-2.5 text-xs sm:text-sm border"></div>
+    <!-- Notifikasi Alert -->
+    <div id="alertBox" class="hidden rounded-xl px-4 py-3 text-xs sm:text-sm border font-medium"></div>
 
     <!-- ========================================================= -->
-    <!-- VIEW 1: DASHBOARD HASIL STOK OPNAME                        -->
+    <!-- HALAMAN UTAMA: MASTER PRODUK & UPLOAD KE GOOGLE SHEETS    -->
     <!-- ========================================================= -->
-    <div id="soDashboardView" class="space-y-4">
-      <!-- Scorecard (2 cols on mobile, 4 cols on desktop) -->
-      <section aria-label="Ringkasan Scorecard" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase tracking-wide">Total Data</p>
-          <p id="scTotalRows" class="mt-1 text-lg sm:text-2xl font-bold text-slate-900">0</p>
-          <p id="scTotalSub" class="mt-0.5 text-[11px] text-slate-400 truncate">Baris terfilter</p>
-        </div>
-
-        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase tracking-wide">Total Selisih Harga</p>
-          <p id="scTotalSelisihHarga" class="mt-1 text-base sm:text-2xl font-bold text-blue-700 break-all sm:break-normal">Rp 0</p>
-          <p id="scSelisihColInfo" class="mt-0.5 text-[11px] text-slate-400 truncate">Akumulasi nilai selisih</p>
-        </div>
-
-        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase tracking-wide">Jumlah Rak</p>
-          <p id="scTotalRak" class="mt-1 text-lg sm:text-2xl font-bold text-slate-900">0</p>
-          <p class="mt-0.5 text-[11px] text-slate-400 truncate">Lokasi rak aktif</p>
-        </div>
-
-        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase tracking-wide">Jumlah PIC</p>
-          <p id="scTotalPic" class="mt-1 text-lg sm:text-2xl font-bold text-slate-900">0</p>
-          <p class="mt-0.5 text-[11px] text-slate-400 truncate">Petugas pencatat</p>
-        </div>
-      </section>
-
-      <!-- Filter & Search Card -->
-      <section class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-semibold text-slate-800">Pencarian &amp; Filter</h2>
-            <p id="waktuKirimColBadge" class="text-[11px] text-slate-400">Kolom Waktu_Kirim: mendeteksi...</p>
-          </div>
-          <button
-            id="resetFilterBtn"
-            type="button"
-            class="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
-          >
-            Reset Filter
-          </button>
-        </div>
-
-        <!-- Search Input with Clear Text Button -->
-        <div class="relative">
-          <input
-            id="searchInput"
-            type="text"
-            placeholder="Cari barang, kode, rak, PIC, catatan, selisih harga..."
-            class="w-full pl-9 pr-9 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
-          />
-          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
-          </svg>
-          <button
-            id="clearSearchBtn"
-            type="button"
-            title="Hapus pencarian"
-            aria-label="Hapus pencarian"
-            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center text-xs font-bold cursor-pointer"
-          >
-            &times;
-          </button>
-        </div>
-
-        <!-- Dropdown Filters: Rak, PIC, Catatan -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div>
-            <label for="filterRak" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Rak</label>
-            <select id="filterRak" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">Semua Rak</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filterPic" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter PIC</label>
-            <select id="filterPic" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">Semua PIC</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filterCatatan" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Catatan</label>
-            <select id="filterCatatan" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">Semua Catatan</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Filter Waktu_Kirim: By Date & By Time -->
-        <div class="pt-2 border-t border-slate-100">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <span class="text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-              Filter Waktu_Kirim (Tanggal &amp; Jam — Format Sheet: M/D/YYYY HH:mm:ss)
-            </span>
-            <button
-              id="clearWaktuBtn"
-              type="button"
-              class="text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
-            >
-              Bersihkan Tanggal &amp; Jam
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div>
-              <label for="filterDateFrom" class="block text-[11px] font-semibold text-slate-600 mb-1">
-                Dari Tanggal (Date)
-              </label>
-              <input
-                id="filterDateFrom"
-                type="date"
-                class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label for="filterDateTo" class="block text-[11px] font-semibold text-slate-600 mb-1">
-                Sampai Tanggal (Date)
-              </label>
-              <input
-                id="filterDateTo"
-                type="date"
-                class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label for="filterTimeFrom" class="block text-[11px] font-semibold text-slate-600 mb-1">
-                Dari Jam (Time)
-              </label>
-              <input
-                id="filterTimeFrom"
-                type="time"
-                step="1"
-                class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label for="filterTimeTo" class="block text-[11px] font-semibold text-slate-600 mb-1">
-                Sampai Jam (Time)
-              </label>
-              <input
-                id="filterTimeTo"
-                type="time"
-                step="1"
-                class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Chart Section: Grafik Catatan -->
-      <section class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 class="text-sm sm:text-base font-semibold text-slate-800">Grafik Distribusi Catatan</h2>
-            <p class="text-[11px] sm:text-xs text-slate-500">Ketuk batang/bagian grafik untuk memfilter catatan</p>
-          </div>
-          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-            <button id="chartBarBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-900 shadow-xs cursor-pointer">
-              Batang
-            </button>
-            <button id="chartDoughnutBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">
-              Donat
-            </button>
-          </div>
-        </div>
-        <div class="relative h-60 sm:h-72 w-full">
-          <canvas id="catatanChart"></canvas>
-        </div>
-      </section>
-
-      <!-- Data Table & Paging Section -->
-      <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="p-3 sm:p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h2 class="text-sm sm:text-base font-semibold text-slate-800">Detail Hasil Stok Opname</h2>
-            <p class="text-[11px] sm:text-xs text-slate-500">Data update terbaru otomatis berada di paling atas</p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              id="tableExportExcelBtn"
-              type="button"
-              class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-medium px-3 py-1.5 rounded-lg shadow-xs transition cursor-pointer"
-            >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span>Export ke Excel (.xlsx)</span>
-            </button>
-
-            <div class="flex items-center gap-1.5">
-              <label for="pageSizeSelect" class="text-xs text-slate-600 font-medium">Paging:</label>
-              <select id="pageSizeSelect" class="py-1.5 px-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="10" selected>10 / hal</option>
-                <option value="25">25 / hal</option>
-                <option value="50">50 / hal</option>
-                <option value="100">100 / hal</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
-            <thead id="tableHead" class="bg-slate-50 text-slate-700 font-semibold"></thead>
-            <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
-          </table>
-        </div>
-
-        <!-- Pagination Controls -->
-        <div class="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-          <div id="paginationInfo" class="text-xs text-slate-600 text-center sm:text-left">
-            Menampilkan 0 data
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button id="prevPageBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
-              &laquo; Prev
-            </button>
-            <span id="pageIndicator" class="px-2.5 py-1.5 text-xs font-semibold text-slate-800">
-              Hal 1 / 1
-            </span>
-            <button id="nextPageBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
-              Next &raquo;
-            </button>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ========================================================= -->
-    <!-- VIEW 2: MODUL UPLOAD & DATA TEMPLATE_MASTER_PRODUK        -->
-    <!-- ========================================================= -->
-    <div id="masterProductView" class="hidden space-y-4">
-      <!-- Top Bar Modul Master Produk -->
-      <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div id="masterProductView" class="space-y-4">
+      <!-- Bar Konfigurasi Endpoint Web App Apps Script -->
+      <section class="bg-white rounded-xl p-3.5 sm:p-4 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-indigo-100 text-indigo-800">
-              Sheet: template_master_produk
-            </span>
-            <span id="masterSyncBadge" class="text-xs text-slate-500">Memuat data...</span>
+            <span id="webAppStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-800">
+              Endpoint Google Apps Script (<code class="text-indigo-700">doPost</code>)
+            </h2>
           </div>
-          <h2 class="mt-1 text-base sm:text-lg font-bold text-slate-900">
-            Modul Upload &amp; Database Master Produk
-          </h2>
-          <p class="text-xs text-slate-500">
-            Unduh template contoh dokumen, unggah file Excel/CSV untuk memperbarui data, lalu salin/unduh hasil siap tempel ke Google Sheets <code class="bg-slate-100 px-1 rounded">template_master_produk</code>.
-          </p>
+          <span id="webAppStatusText" class="text-[11px] font-medium text-emerald-700">
+            Web App terhubung — siap sync ke Google Sheets
+          </span>
         </div>
 
-        <button
-          id="backToSoBtn"
-          type="button"
-          class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg shadow-xs transition cursor-pointer"
-        >
-          <span>&larr; Kembali ke Stok Opname</span>
-        </button>
-      </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
+          <div class="md:col-span-7">
+            <input
+              id="webAppUrlInput"
+              type="url"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full py-2 px-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div class="md:col-span-3">
+            <input
+              id="webAppTokenInput"
+              type="text"
+              placeholder="Secret Token (GMB_SO_2026)"
+              class="w-full py-2 px-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div class="md:col-span-2 flex gap-1.5">
+            <button
+              id="saveWebAppBtn"
+              type="button"
+              class="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer"
+            >
+              Simpan
+            </button>
+            <button
+              id="testPingBtn"
+              type="button"
+              title="Cek status doGet Web App"
+              class="py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg transition cursor-pointer"
+            >
+              Ping
+            </button>
+          </div>
+        </div>
+      </section>
 
-      <!-- Card Upload & Template Contoh Dokumen -->
+      <!-- Langkah 1 & Langkah 2 -->
       <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <!-- Kolom 1: Download Template Contoh -->
+        <!-- Langkah 1: Template Contoh -->
         <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between space-y-3">
           <div>
             <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-100 text-amber-800 mb-2">
               Langkah 1: Template Contoh
             </span>
-            <h3 class="text-sm font-bold text-slate-900">Template Dokumen Contoh</h3>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">Template Dokumen Contoh</h3>
             <p class="mt-1 text-xs text-slate-600 leading-relaxed">
-              Unduh file contoh <code class="bg-slate-100 px-1 rounded">template_master_produk.xlsx</code> atau <code class="bg-slate-100 px-1 rounded">.csv</code> yang otomatis mengikuti struktur kolom aktif di Google Sheets beserta contoh baris pengisiannya.
+              Unduh template <code class="bg-slate-100 px-1 rounded">.xlsx</code> atau <code class="bg-slate-100 px-1 rounded">.csv</code> sesuai kolom aktif di sheet <code class="bg-slate-100 px-1 rounded">template_master_produk</code>.
             </p>
-            <div id="masterHeaderPreview" class="mt-2.5 p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 break-words">
-              Kolom terdeteksi: memuat...
+            <div id="masterHeaderPreview" class="mt-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 break-words">
+              Kolom template: memuat...
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-2 pt-1">
+          <div class="flex flex-wrap gap-2 pt-2">
             <button
               id="downloadMasterTemplateXlsxBtn"
               type="button"
-              class="flex-1 inline-flex items-center justify-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xs transition cursor-pointer"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-2.5 rounded-lg shadow-xs transition cursor-pointer"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
@@ -384,24 +164,24 @@
             <button
               id="downloadMasterTemplateCsvBtn"
               type="button"
-              class="inline-flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg transition cursor-pointer"
+              class="inline-flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-2.5 rounded-lg transition cursor-pointer"
             >
               <span>Contoh .CSV</span>
             </button>
           </div>
         </div>
 
-        <!-- Kolom 2 & 3: Upload File ke Sheet template_master_produk -->
+        <!-- Langkah 2: Upload File & Sync ke Google Sheets -->
         <div class="lg:col-span-2 bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded bg-indigo-100 text-indigo-800 mb-1">
-                Langkah 2: Upload Data Master Produk
+                Langkah 2: Upload &amp; Update Google Sheets
               </span>
-              <h3 class="text-sm font-bold text-slate-900">Upload File (.xlsx, .xls, atau .csv)</h3>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">Upload File (.xlsx, .xls, atau .csv)</h3>
             </div>
 
-            <div class="flex items-center gap-3 text-xs">
+            <div class="flex flex-wrap items-center gap-3 text-xs">
               <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 font-medium">
                 <input type="radio" name="uploadMode" value="replace" checked class="accent-indigo-600" />
                 <span>Ganti Semua Data</span>
@@ -410,10 +190,13 @@
                 <input type="radio" name="uploadMode" value="append" class="accent-indigo-600" />
                 <span>Tambahkan (Append)</span>
               </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-indigo-700 font-semibold">
+                <input id="autoSyncSheetCheckbox" type="checkbox" checked class="accent-indigo-600" />
+                <span>Auto-kirim ke Sheet</span>
+              </label>
             </div>
           </div>
 
-          <!-- Dropzone Upload -->
           <label
             for="masterFileInput"
             id="masterDropzone"
@@ -426,12 +209,11 @@
               Klik untuk memilih file atau seret file ke sini
             </p>
             <p class="text-[11px] text-slate-500 mt-0.5">
-              Mendukung format Excel (.xlsx / .xls) dan CSV (.csv) sesuai kolom <code class="text-indigo-700">template_master_produk</code>
+              Mengupdate tampilan tabel sekaligus mengirim data ke tab <code class="text-indigo-700">template_master_produk</code> via <code class="text-indigo-700">doPost</code>
             </p>
             <input id="masterFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
           </label>
 
-          <!-- Status & Aksi Sinkronisasi ke Google Sheets -->
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p id="masterUploadStatus" class="text-xs text-slate-600">
               Sumber aktif: Google Sheets CSV (<code class="bg-slate-100 px-1 rounded">gid=0</code>)
@@ -439,21 +221,21 @@
 
             <div class="flex flex-wrap items-center gap-2">
               <button
-                id="copyMasterTsvBtn"
+                id="pushToSheetNowBtn"
                 type="button"
-                class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg shadow-xs transition cursor-pointer"
-                title="Salin seluruh tabel agar bisa langsung di-Paste (Ctrl+V) ke tab template_master_produk di Google Sheets"
+                class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-xs transition cursor-pointer"
               >
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                <svg id="pushSheetSpinner" class="hidden w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                 </svg>
-                <span>Copy untuk Paste ke Google Sheets</span>
+                <span>Kirim ke Google Sheets</span>
               </button>
 
               <button
                 id="exportMasterExcelBtn"
                 type="button"
-                class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg shadow-xs transition cursor-pointer"
+                class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-2 rounded-lg shadow-xs transition cursor-pointer"
               >
                 <span>Export Data (.xlsx)</span>
               </button>
@@ -461,16 +243,16 @@
               <button
                 id="reloadMasterFromSheetBtn"
                 type="button"
-                class="inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer"
+                class="inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-medium px-3 py-2 rounded-lg transition cursor-pointer"
               >
-                <span>Reset ke Data Sheet</span>
+                <span>Muat Ulang Sheet</span>
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Tabel Data Master Produk (dengan Search + Clear Text & Paging By) -->
+      <!-- Tabel Data Master Produk -->
       <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-3 sm:p-4 border-b border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -478,12 +260,11 @@
               <h3 class="text-sm sm:text-base font-semibold text-slate-800">
                 Tabel Data Master Produk (<span id="masterTotalBadge">0</span> item)
               </h3>
-              <p class="text-[11px] sm:text-xs text-slate-500">
-                Menampilkan data dari sheet <code class="bg-slate-100 px-1 rounded">template_master_produk</code> atau hasil upload file Anda
+              <p id="masterSyncBadge" class="text-[11px] sm:text-xs text-slate-500">
+                Menunggu sinkronisasi...
               </p>
             </div>
 
-            <!-- Paging By -->
             <div class="flex items-center gap-1.5">
               <label for="masterPageSizeSelect" class="text-xs text-slate-600 font-medium">Paging by:</label>
               <select
@@ -498,12 +279,11 @@
             </div>
           </div>
 
-          <!-- Search dengan tombol Clear Text -->
           <div class="relative">
             <input
               id="masterSearchInput"
               type="text"
-              placeholder="Cari kode barang, barcode, nama produk, kategori, harga, satuan..."
+              placeholder="Cari barcode, nama produk, satuan, kategori, stok, harga..."
               class="w-full pl-9 pr-9 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
             />
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -513,7 +293,6 @@
               id="clearMasterSearchBtn"
               type="button"
               title="Hapus pencarian"
-              aria-label="Hapus pencarian"
               class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center text-xs font-bold cursor-pointer"
             >
               &times;
@@ -528,7 +307,6 @@
           </table>
         </div>
 
-        <!-- Pagination Controls Master Produk -->
         <div class="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div id="masterPaginationInfo" class="text-xs text-slate-600 text-center sm:text-left">
             Menampilkan 0 data
@@ -537,7 +315,7 @@
             <button
               id="masterPrevPageBtn"
               type="button"
-              class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+              class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
             >
               &laquo; Prev
             </button>
@@ -547,7 +325,7 @@
             <button
               id="masterNextPageBtn"
               type="button"
-              class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+              class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
             >
               Next &raquo;
             </button>
@@ -555,61 +333,179 @@
         </div>
       </section>
     </div>
+
+    <!-- ========================================================= -->
+    <!-- HALAMAN KEDUA: DASHBOARD HASIL STOK OPNAME               -->
+    <!-- ========================================================= -->
+    <div id="soDashboardView" class="hidden space-y-4">
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase">Total Data</p>
+          <p id="scTotalRows" class="mt-1 text-lg sm:text-2xl font-bold text-slate-900">0</p>
+          <p id="scTotalSub" class="mt-0.5 text-[11px] text-slate-400 truncate">Baris terfilter</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase">Total Selisih Harga</p>
+          <p id="scTotalSelisihHarga" class="mt-1 text-base sm:text-2xl font-bold text-blue-700">Rp 0</p>
+          <p id="scSelisihColInfo" class="mt-0.5 text-[11px] text-slate-400 truncate">Akumulasi nilai selisih</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase">Jumlah Rak</p>
+          <p id="scTotalRak" class="mt-1 text-lg sm:text-2xl font-bold text-slate-900">0</p>
+          <p class="mt-0.5 text-[11px] text-slate-400 truncate">Lokasi rak aktif</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 uppercase">Jumlah PIC</p>
+          <p id="scTotalPic" class="mt-1 text-lg sm:text-2xl font-bold text-slate-900">0</p>
+          <p class="mt-0.5 text-[11px] text-slate-400 truncate">Petugas pencatat</p>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-800">Pencarian &amp; Filter Stok Opname</h2>
+            <p id="waktuKirimColBadge" class="text-[11px] text-slate-400">Kolom Waktu_Kirim: mendeteksi...</p>
+          </div>
+          <button id="resetFilterBtn" type="button" class="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer">
+            Reset Filter
+          </button>
+        </div>
+
+        <div class="relative">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Cari barang, kode, rak, PIC, catatan, selisih harga..."
+            class="w-full pl-9 pr-9 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            id="clearSearchBtn"
+            type="button"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="filterRak" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Rak</label>
+            <select id="filterRak" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg">
+              <option value="">Semua Rak</option>
+            </select>
+          </div>
+          <div>
+            <label for="filterPic" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter PIC</label>
+            <select id="filterPic" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg">
+              <option value="">Semua PIC</option>
+            </select>
+          </div>
+          <div>
+            <label for="filterCatatan" class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Catatan</label>
+            <select id="filterCatatan" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg">
+              <option value="">Semua Catatan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+          <div>
+            <label for="filterDateFrom" class="block text-[11px] font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+            <input id="filterDateFrom" type="date" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label for="filterDateTo" class="block text-[11px] font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+            <input id="filterDateTo" type="date" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label for="filterTimeFrom" class="block text-[11px] font-semibold text-slate-600 mb-1">Dari Jam</label>
+            <input id="filterTimeFrom" type="time" step="1" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label for="filterTimeTo" class="block text-[11px] font-semibold text-slate-600 mb-1">Sampai Jam</label>
+            <input id="filterTimeTo" type="time" step="1" class="w-full py-2 px-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm sm:text-base font-semibold text-slate-800">Grafik Distribusi Catatan</h2>
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+            <button id="chartBarBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-900 shadow-xs cursor-pointer">Batang</button>
+            <button id="chartDoughnutBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 cursor-pointer">Donat</button>
+          </div>
+        </div>
+        <div class="relative h-60 sm:h-72 w-full">
+          <canvas id="catatanChart"></canvas>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-3 sm:p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <h2 class="text-sm sm:text-base font-semibold text-slate-800">Detail Hasil Stok Opname</h2>
+          <div class="flex items-center gap-2">
+            <button id="tableExportExcelBtn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg cursor-pointer">
+              Export Excel (.xlsx)
+            </button>
+            <select id="pageSizeSelect" class="py-1.5 px-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg">
+              <option value="10" selected>10 / hal</option>
+              <option value="25">25 / hal</option>
+              <option value="50">50 / hal</option>
+              <option value="100">100 / hal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+            <thead id="tableHead" class="bg-slate-50 text-slate-700 font-semibold"></thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+
+        <div class="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+          <div id="paginationInfo" class="text-xs text-slate-600">Menampilkan 0 data</div>
+          <div class="flex items-center gap-1.5">
+            <button id="prevPageBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg disabled:opacity-40 cursor-pointer">&laquo; Prev</button>
+            <span id="pageIndicator" class="px-2.5 py-1.5 text-xs font-semibold text-slate-800">Hal 1 / 1</span>
+            <button id="nextPageBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg disabled:opacity-40 cursor-pointer">Next &raquo;</button>
+          </div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
-    // Link CSV Hasil Stok Opname (gid=243038121)
     const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTJbAMumMOJccGGh3GZsPysPkiDjF_khzMRJAxxg8qm8mQ8qTqp0S2sOhZVv_Emt_VPt06CCZ4s8rS0/pub?gid=243038121&single=true&output=csv";
-
-    // Link CSV Master Produk / template_master_produk (gid=0)
     const MASTER_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTJbAMumMOJccGGh3GZsPysPkiDjF_khzMRJAxxg8qm8mQ8qTqp0S2sOhZVv_Emt_VPt06CCZ4s8rS0/pub?gid=0&single=true&output=csv";
 
-    const DEFAULT_MASTER_HEADERS = [
-      "Kode_Produk",
-      "Barcode",
-      "Nama_Produk",
-      "Kategori",
-      "Satuan",
-      "Rak",
-      "Stok_Sistem",
-      "Harga_Satuan"
-    ];
+    const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbygtsPB-iL5qPJoop9RUXYwKXWutiDytEp_PXGagh89bsOZ9jyc0BqW-D_pxbR8UNrYGA/exec";
+    const DEFAULT_APPS_SCRIPT_TOKEN = "GMB_SO_2026";
+    const DEFAULT_MASTER_HEADERS = ["Barcode", "Nama_Produk", "Satuan", "Kategori", "Stok_Sistem", "Harga"];
+
+    // Pastikan URL default langsung aktif dan tidak tertimpa nilai kosong dari localStorage lama
+    const savedUrl = (localStorage.getItem("gmb_master_webapp_url") || "").trim();
+    const initialWebAppUrl = savedUrl.startsWith("https://script.google.com/") ? savedUrl : DEFAULT_APPS_SCRIPT_URL;
+    if (!savedUrl.startsWith("https://script.google.com/")) {
+      localStorage.setItem("gmb_master_webapp_url", DEFAULT_APPS_SCRIPT_URL);
+    }
 
     const state = {
-      activeView: "so", // "so" | "master"
+      activeView: "master",
       rawRows: [],
       headers: [],
       filteredRows: [],
-      cols: {
-        waktuKirim: null,
-        update: null,
-        rak: null,
-        pic: null,
-        catatan: null,
-        selisihHarga: null
-      },
-      filters: {
-        search: "",
-        rak: "",
-        pic: "",
-        catatan: "",
-        dateFrom: "",
-        dateTo: "",
-        timeFrom: "",
-        timeTo: ""
-      },
-      sort: {
-        key: null,
-        dir: "desc"
-      },
-      pagination: {
-        page: 1,
-        pageSize: 10
-      },
+      cols: { waktuKirim: null, update: null, rak: null, pic: null, catatan: null, selisihHarga: null },
+      filters: { search: "", rak: "", pic: "", catatan: "", dateFrom: "", dateTo: "", timeFrom: "", timeTo: "" },
+      sort: { key: null, dir: "desc" },
+      pagination: { page: 1, pageSize: 10 },
       chartType: "bar",
       chartInstance: null,
-
-      // State Modul Master Produk (template_master_produk)
       master: {
         sheetHeaders: [],
         headers: [],
@@ -620,21 +516,51 @@
         sortDir: "asc",
         page: 1,
         pageSize: 10,
-        sourceLabel: "Google Sheets (gid=0)"
+        webAppUrl: initialWebAppUrl,
+        webAppToken: localStorage.getItem("gmb_master_webapp_token") || DEFAULT_APPS_SCRIPT_TOKEN
       }
     };
 
     const el = {
+      pageMainTitle: document.getElementById("pageMainTitle"),
       syncStatus: document.getElementById("syncStatus"),
-      openMasterModuleBtn: document.getElementById("openMasterModuleBtn"),
-      backToSoBtn: document.getElementById("backToSoBtn"),
-      soDashboardView: document.getElementById("soDashboardView"),
+      switchToMasterBtn: document.getElementById("switchToMasterBtn"),
+      switchToSoBtn: document.getElementById("switchToSoBtn"),
       masterProductView: document.getElementById("masterProductView"),
+      soDashboardView: document.getElementById("soDashboardView"),
       refreshBtn: document.getElementById("refreshBtn"),
       refreshIcon: document.getElementById("refreshIcon"),
-      exportExcelBtn: document.getElementById("exportExcelBtn"),
-      tableExportExcelBtn: document.getElementById("tableExportExcelBtn"),
       alertBox: document.getElementById("alertBox"),
+      webAppStatusDot: document.getElementById("webAppStatusDot"),
+      webAppStatusText: document.getElementById("webAppStatusText"),
+      webAppUrlInput: document.getElementById("webAppUrlInput"),
+      webAppTokenInput: document.getElementById("webAppTokenInput"),
+      saveWebAppBtn: document.getElementById("saveWebAppBtn"),
+      testPingBtn: document.getElementById("testPingBtn"),
+      masterSyncBadge: document.getElementById("masterSyncBadge"),
+      masterHeaderPreview: document.getElementById("masterHeaderPreview"),
+      downloadMasterTemplateXlsxBtn: document.getElementById("downloadMasterTemplateXlsxBtn"),
+      downloadMasterTemplateCsvBtn: document.getElementById("downloadMasterTemplateCsvBtn"),
+      autoSyncSheetCheckbox: document.getElementById("autoSyncSheetCheckbox"),
+      masterFileInput: document.getElementById("masterFileInput"),
+      masterDropzone: document.getElementById("masterDropzone"),
+      masterUploadStatus: document.getElementById("masterUploadStatus"),
+      pushToSheetNowBtn: document.getElementById("pushToSheetNowBtn"),
+      pushSheetSpinner: document.getElementById("pushSheetSpinner"),
+      exportMasterExcelBtn: document.getElementById("exportMasterExcelBtn"),
+      reloadMasterFromSheetBtn: document.getElementById("reloadMasterFromSheetBtn"),
+      masterTotalBadge: document.getElementById("masterTotalBadge"),
+      masterPageSizeSelect: document.getElementById("masterPageSizeSelect"),
+      masterSearchInput: document.getElementById("masterSearchInput"),
+      clearMasterSearchBtn: document.getElementById("clearMasterSearchBtn"),
+      masterTableHead: document.getElementById("masterTableHead"),
+      masterTableBody: document.getElementById("masterTableBody"),
+      masterPaginationInfo: document.getElementById("masterPaginationInfo"),
+      masterPageIndicator: document.getElementById("masterPageIndicator"),
+      masterPrevPageBtn: document.getElementById("masterPrevPageBtn"),
+      masterNextPageBtn: document.getElementById("masterNextPageBtn"),
+
+      // SO Dashboard
       waktuKirimColBadge: document.getElementById("waktuKirimColBadge"),
       scTotalRows: document.getElementById("scTotalRows"),
       scTotalSub: document.getElementById("scTotalSub"),
@@ -651,52 +577,37 @@
       filterDateTo: document.getElementById("filterDateTo"),
       filterTimeFrom: document.getElementById("filterTimeFrom"),
       filterTimeTo: document.getElementById("filterTimeTo"),
-      clearWaktuBtn: document.getElementById("clearWaktuBtn"),
       resetFilterBtn: document.getElementById("resetFilterBtn"),
       chartBarBtn: document.getElementById("chartBarBtn"),
       chartDoughnutBtn: document.getElementById("chartDoughnutBtn"),
+      tableExportExcelBtn: document.getElementById("tableExportExcelBtn"),
       pageSizeSelect: document.getElementById("pageSizeSelect"),
       tableHead: document.getElementById("tableHead"),
       tableBody: document.getElementById("tableBody"),
       paginationInfo: document.getElementById("paginationInfo"),
       pageIndicator: document.getElementById("pageIndicator"),
       prevPageBtn: document.getElementById("prevPageBtn"),
-      nextPageBtn: document.getElementById("nextPageBtn"),
-
-      // Elemen Modul Master Produk
-      masterSyncBadge: document.getElementById("masterSyncBadge"),
-      masterHeaderPreview: document.getElementById("masterHeaderPreview"),
-      downloadMasterTemplateXlsxBtn: document.getElementById("downloadMasterTemplateXlsxBtn"),
-      downloadMasterTemplateCsvBtn: document.getElementById("downloadMasterTemplateCsvBtn"),
-      masterFileInput: document.getElementById("masterFileInput"),
-      masterDropzone: document.getElementById("masterDropzone"),
-      masterUploadStatus: document.getElementById("masterUploadStatus"),
-      copyMasterTsvBtn: document.getElementById("copyMasterTsvBtn"),
-      exportMasterExcelBtn: document.getElementById("exportMasterExcelBtn"),
-      reloadMasterFromSheetBtn: document.getElementById("reloadMasterFromSheetBtn"),
-      masterTotalBadge: document.getElementById("masterTotalBadge"),
-      masterPageSizeSelect: document.getElementById("masterPageSizeSelect"),
-      masterSearchInput: document.getElementById("masterSearchInput"),
-      clearMasterSearchBtn: document.getElementById("clearMasterSearchBtn"),
-      masterTableHead: document.getElementById("masterTableHead"),
-      masterTableBody: document.getElementById("masterTableBody"),
-      masterPaginationInfo: document.getElementById("masterPaginationInfo"),
-      masterPageIndicator: document.getElementById("masterPageIndicator"),
-      masterPrevPageBtn: document.getElementById("masterPrevPageBtn"),
-      masterNextPageBtn: document.getElementById("masterNextPageBtn")
+      nextPageBtn: document.getElementById("nextPageBtn")
     };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
 
     function showAlert(msg, type = "info") {
       el.alertBox.classList.remove("hidden", "bg-amber-50", "text-amber-900", "border-amber-300", "bg-red-50", "text-red-900", "border-red-300", "bg-blue-50", "text-blue-900", "border-blue-300", "bg-emerald-50", "text-emerald-900", "border-emerald-300");
-      if (type === "error") {
-        el.alertBox.classList.add("bg-red-50", "text-red-900", "border-red-300");
-      } else if (type === "warn") {
-        el.alertBox.classList.add("bg-amber-50", "text-amber-900", "border-amber-300");
-      } else if (type === "success") {
-        el.alertBox.classList.add("bg-emerald-50", "text-emerald-900", "border-emerald-300");
-      } else {
-        el.alertBox.classList.add("bg-blue-50", "text-blue-900", "border-blue-300");
-      }
+      const map = {
+        error: ["bg-red-50", "text-red-900", "border-red-300"],
+        warn: ["bg-amber-50", "text-amber-900", "border-amber-300"],
+        success: ["bg-emerald-50", "text-emerald-900", "border-emerald-300"],
+        info: ["bg-blue-50", "text-blue-900", "border-blue-300"]
+      };
+      el.alertBox.classList.add(...(map[type] || map.info));
       el.alertBox.textContent = msg;
     }
 
@@ -704,685 +615,53 @@
       el.alertBox.classList.add("hidden");
     }
 
-    function switchView(viewName) {
-      state.activeView = viewName;
+    function switchView(view) {
+      state.activeView = view;
       hideAlert();
-      if (viewName === "master") {
-        el.soDashboardView.classList.add("hidden");
+      if (view === "master") {
+        el.pageMainTitle.textContent = "Master Produk (template_master_produk)";
         el.masterProductView.classList.remove("hidden");
-        el.openMasterModuleBtn.classList.replace("bg-indigo-600", "bg-indigo-800");
-        el.exportExcelBtn.classList.add("hidden");
+        el.soDashboardView.classList.add("hidden");
+        el.switchToMasterBtn.className = "inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg shadow transition cursor-pointer";
+        el.switchToSoBtn.className = "inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer";
       } else {
-        el.masterProductView.classList.add("hidden");
+        el.pageMainTitle.textContent = "Dashboard Stok Opname";
         el.soDashboardView.classList.remove("hidden");
-        el.openMasterModuleBtn.classList.replace("bg-indigo-800", "bg-indigo-600");
-        el.exportExcelBtn.classList.remove("hidden");
+        el.masterProductView.classList.add("hidden");
+        el.switchToSoBtn.className = "inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg shadow transition cursor-pointer";
+        el.switchToMasterBtn.className = "inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg shadow transition cursor-pointer";
       }
     }
 
-    function normalizeHeader(h) {
-      return String(h || "").toLowerCase().replace(/[^a-z0-9]/g, " ").trim().replace(/\s+/g, " ");
-    }
-
-    function detectColumns(headers) {
-      const findByPatterns = (patterns) => {
-        for (const p of patterns) {
-          const found = headers.find((h) => normalizeHeader(h).includes(p));
-          if (found) return found;
-        }
-        return null;
-      };
-
-      const selisihHarga = findByPatterns([
-        "selisih harga",
-        "selisih_harga",
-        "selisih rp",
-        "nilai selisih",
-        "harga selisih",
-        "selisih nominal",
-        "total selisih"
-      ]);
-
-      const waktuKirim = findByPatterns([
-        "waktu kirim",
-        "waktu_kirim",
-        "waktukirim",
-        "timestamp",
-        "waktu",
-        "tanggal",
-        "tgl",
-        "date",
-        "update"
-      ]);
-
-      const update = waktuKirim || findByPatterns([
-        "update",
-        "timestamp",
-        "waktu",
-        "tanggal",
-        "tgl",
-        "date",
-        "last"
-      ]);
-
-      const rak = findByPatterns([
-        "rak",
-        "rack",
-        "lokasi rak",
-        "bin",
-        "lorong"
-      ]);
-
-      const pic = findByPatterns([
-        "pic",
-        "petugas",
-        "checker",
-        "penginput",
-        "user",
-        "nama pic",
-        "operator"
-      ]);
-
-      const catatan = findByPatterns([
-        "catatan",
-        "note",
-        "notes",
-        "keterangan",
-        "status",
-        "remark"
-      ]);
-
-      return { waktuKirim, update, rak, pic, catatan, selisihHarga };
-    }
-
-    function parseCurrencyNumber(val) {
-      if (typeof val === "number") return Number.isFinite(val) ? val : 0;
-      if (val === null || val === undefined) return 0;
-
-      let str = String(val).trim();
-      if (!str || str === "-" || str.toLowerCase() === "nan" || str.toLowerCase() === "null") {
-        return 0;
-      }
-
-      let isNegative = false;
-      if (/^\(.*\)$/.test(str)) {
-        isNegative = true;
-        str = str.slice(1, -1);
-      }
-      if (str.includes("-")) {
-        isNegative = true;
-      }
-
-      str = str.replace(/[^0-9.,-]/g, "").replace(/-/g, "");
-      if (!str) return 0;
-
-      if (str.includes(".") && str.includes(",")) {
-        if (str.lastIndexOf(",") > str.lastIndexOf(".")) {
-          str = str.replace(/\./g, "").replace(",", ".");
-        } else {
-          str = str.replace(/,/g, "");
-        }
-      } else if (str.includes(",")) {
-        const parts = str.split(",");
-        if (parts.length === 2 && parts[1].length === 3) {
-          str = parts.join("");
-        } else {
-          str = str.replace(",", ".");
-        }
-      } else if (str.includes(".")) {
-        const parts = str.split(".");
-        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {
-          str = parts.join("");
-        }
-      }
-
-      const num = parseFloat(str);
-      if (!Number.isFinite(num)) return 0;
-      return isNegative ? -Math.abs(num) : num;
-    }
-
-    function formatRupiah(num) {
-      const n = Number.isFinite(num) ? num : 0;
-      const sign = n < 0 ? "-" : "";
-      const absVal = Math.abs(Math.round(n));
-      return `${sign}Rp ${absVal.toLocaleString("id-ID")}`;
-    }
-
-    // Ekstrak Date (YYYY-MM-DD), Time (HH:MM:SS), dan timestamp dari format sheet M/D/YYYY HH:mm:ss (12/9/2026 16:54:23)
-    function parseWaktuKirimParts(val) {
-      if (val === null || val === undefined) return { dateStr: "", timeStr: "", ts: NaN };
-      if (val instanceof Date && !Number.isNaN(val.getTime())) {
-        const pad = (n) => String(n).padStart(2, "0");
-        const dateStr = `${val.getFullYear()}-${pad(val.getMonth() + 1)}-${pad(val.getDate())}`;
-        const timeStr = `${pad(val.getHours())}:${pad(val.getMinutes())}:${pad(val.getSeconds())}`;
-        return { dateStr, timeStr, ts: val.getTime() };
-      }
-
-      const s = String(val).trim();
-      if (!s) return { dateStr: "", timeStr: "", ts: NaN };
-
-      const pad = (n) => String(n).padStart(2, "0");
-
-      const slashMatch = s.match(
-        /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[T\s]+(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?)?(?:\s*(AM|PM))?$/i
-      );
-      if (slashMatch) {
-        const first = parseInt(slashMatch[1], 10);
-        const second = parseInt(slashMatch[2], 10);
-        let year = parseInt(slashMatch[3], 10);
-        if (year < 100) year += 2000;
-
-        let month;
-        let day;
-        if (first > 12 && second <= 12) {
-          day = first;
-          month = second - 1;
-        } else {
-          month = first - 1;
-          day = second;
-        }
-
-        let hour = slashMatch[4] ? parseInt(slashMatch[4], 10) : 0;
-        const min = slashMatch[5] ? parseInt(slashMatch[5], 10) : 0;
-        const sec = slashMatch[6] ? parseInt(slashMatch[6], 10) : 0;
-        const ampm = (slashMatch[7] || "").toUpperCase();
-
-        if (ampm === "PM" && hour < 12) hour += 12;
-        if (ampm === "AM" && hour === 12) hour = 0;
-
-        const dt = new Date(year, month, day, hour, min, sec);
-        if (!Number.isNaN(dt.getTime())) {
-          const hasTime = Boolean(slashMatch[4]);
-          return {
-            dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
-            timeStr: hasTime ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}` : "",
-            ts: dt.getTime()
-          };
-        }
-      }
-
-      const ymdMatch = s.match(
-        /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s]+(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?)?/
-      );
-      if (ymdMatch) {
-        const year = parseInt(ymdMatch[1], 10);
-        const month = parseInt(ymdMatch[2], 10) - 1;
-        const day = parseInt(ymdMatch[3], 10);
-        const hour = ymdMatch[4] ? parseInt(ymdMatch[4], 10) : 0;
-        const min = ymdMatch[5] ? parseInt(ymdMatch[5], 10) : 0;
-        const sec = ymdMatch[6] ? parseInt(ymdMatch[6], 10) : 0;
-        const dt = new Date(year, month, day, hour, min, sec);
-        if (!Number.isNaN(dt.getTime())) {
-          const hasTime = Boolean(ymdMatch[4]);
-          return {
-            dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
-            timeStr: hasTime ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}` : "",
-            ts: dt.getTime()
-          };
-        }
-      }
-
-      const timeOnlyMatch = s.match(/^(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?$/);
-      if (timeOnlyMatch) {
-        const hour = parseInt(timeOnlyMatch[1], 10);
-        const min = parseInt(timeOnlyMatch[2], 10);
-        const sec = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
-        return {
-          dateStr: "",
-          timeStr: `${pad(hour)}:${pad(min)}:${pad(sec)}`,
-          ts: NaN
-        };
-      }
-
-      const parsed = Date.parse(s);
-      if (!Number.isNaN(parsed)) {
-        const dt = new Date(parsed);
-        return {
-          dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
-          timeStr: `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`,
-          ts: dt.getTime()
-        };
-      }
-
-      return { dateStr: "", timeStr: "", ts: NaN };
-    }
-
-    function normalizeTimeFilter(t) {
-      if (!t) return "";
-      const parts = t.split(":");
-      if (parts.length === 2) return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}:00`;
-      if (parts.length >= 3) return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}:${parts[2].padStart(2, "0")}`;
-      return t;
-    }
-
-    function matchesWaktuKirimFilter(row) {
-      const { dateFrom, dateTo, timeFrom, timeTo } = state.filters;
-      if (!dateFrom && !dateTo && !timeFrom && !timeTo) return true;
-
-      const targetCol = state.cols.waktuKirim || state.cols.update;
-      if (!targetCol) return false;
-
-      const parts = parseWaktuKirimParts(row[targetCol]);
-
-      if (dateFrom || dateTo) {
-        if (!parts.dateStr) return false;
-        if (dateFrom && parts.dateStr < dateFrom) return false;
-        if (dateTo && parts.dateStr > dateTo) return false;
-      }
-
-      if (timeFrom || timeTo) {
-        if (!parts.timeStr) return false;
-        const fromNorm = timeFrom ? normalizeTimeFilter(timeFrom) : "";
-        const toNorm = timeTo ? normalizeTimeFilter(timeTo) : "";
-        if (fromNorm && parts.timeStr < fromNorm) return false;
-        if (toNorm && parts.timeStr > toNorm) return false;
-      }
-
-      return true;
-    }
-
-    function parseUpdateDate(val) {
-      return parseWaktuKirimParts(val).ts;
-    }
-
-    function sortRows(rows, key, dir) {
-      const factor = dir === "asc" ? 1 : -1;
-      const isDateCol = (state.cols.waktuKirim && key === state.cols.waktuKirim) ||
-                        (state.cols.update && key === state.cols.update);
-      const isSelisihCol = state.cols.selisihHarga && key === state.cols.selisihHarga;
-
-      return [...rows].sort((a, b) => {
-        const valA = a[key];
-        const valB = b[key];
-
-        if (isDateCol) {
-          const tA = parseUpdateDate(valA);
-          const tB = parseUpdateDate(valB);
-          if (!Number.isNaN(tA) && !Number.isNaN(tB)) {
-            if (tA !== tB) return (tA - tB) * factor;
-            return (a.__rowIndex - b.__rowIndex) * factor;
-          }
-          if (Number.isNaN(tA) && !Number.isNaN(tB)) return 1;
-          if (!Number.isNaN(tA) && Number.isNaN(tB)) return -1;
-          return (a.__rowIndex - b.__rowIndex) * factor;
-        }
-
-        if (isSelisihCol) {
-          const nA = parseCurrencyNumber(valA);
-          const nB = parseCurrencyNumber(valB);
-          if (nA !== nB) return (nA - nB) * factor;
-          return b.__rowIndex - a.__rowIndex;
-        }
-
-        const strA = String(valA ?? "").trim();
-        const strB = String(valB ?? "").trim();
-        const numA = Number(strA.replace(/[^0-9.-]/g, ""));
-        const numB = Number(strB.replace(/[^0-9.-]/g, ""));
-        const bothNumeric =
-          strA !== "" &&
-          strB !== "" &&
-          !Number.isNaN(numA) &&
-          !Number.isNaN(numB) &&
-          /^[+-]?[\d.,\s]+$/.test(strA) &&
-          /^[+-]?[\d.,\s]+$/.test(strB);
-
-        if (bothNumeric && numA !== numB) {
-          return (numA - numB) * factor;
-        }
-
-        const cmp = strA.localeCompare(strB, "id", { sensitivity: "base" });
-        if (cmp !== 0) return cmp * factor;
-        return b.__rowIndex - a.__rowIndex;
-      });
-    }
-
-    function populateFilterOptions(rows) {
-      const buildOptions = (selectEl, colName, defaultLabel) => {
-        const currentVal = selectEl.value;
-        const set = new Set();
-        rows.forEach((r) => {
-          if (!colName) return;
-          const v = String(r[colName] ?? "").trim();
-          if (v) set.add(v);
-        });
-        const sorted = [...set].sort((a, b) => a.localeCompare(b, "id", { sensitivity: "base" }));
-        selectEl.innerHTML =
-          `<option value="">${defaultLabel}</option>` +
-          sorted.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join("");
-        if (sorted.includes(currentVal)) {
-          selectEl.value = currentVal;
-        } else {
-          selectEl.value = "";
-          if (selectEl === el.filterRak) state.filters.rak = "";
-          if (selectEl === el.filterPic) state.filters.pic = "";
-          if (selectEl === el.filterCatatan) state.filters.catatan = "";
-        }
-      };
-
-      buildOptions(el.filterRak, state.cols.rak, "Semua Rak");
-      buildOptions(el.filterPic, state.cols.pic, "Semua PIC");
-      buildOptions(el.filterCatatan, state.cols.catatan, "Semua Catatan");
-    }
-
-    function applyFiltersAndRender() {
-      const q = state.filters.search.trim().toLowerCase();
-
-      let result = state.rawRows.filter((row) => {
-        if (state.cols.rak && state.filters.rak) {
-          if (String(row[state.cols.rak] ?? "").trim() !== state.filters.rak) return false;
-        }
-        if (state.cols.pic && state.filters.pic) {
-          if (String(row[state.cols.pic] ?? "").trim() !== state.filters.pic) return false;
-        }
-        if (state.cols.catatan && state.filters.catatan) {
-          if (String(row[state.cols.catatan] ?? "").trim() !== state.filters.catatan) return false;
-        }
-        if (!matchesWaktuKirimFilter(row)) {
-          return false;
-        }
-        if (q) {
-          const haystack = state.headers
-            .map((h) => String(row[h] ?? ""))
-            .join(" ")
-            .toLowerCase();
-          if (!haystack.includes(q)) return false;
-        }
-        return true;
-      });
-
-      const sortKey = state.sort.key || state.cols.update;
-      if (sortKey) {
-        result = sortRows(result, sortKey, state.sort.dir);
+    function updateWebAppStatusUI() {
+      el.webAppUrlInput.value = state.master.webAppUrl;
+      el.webAppTokenInput.value = state.master.webAppToken;
+      if (state.master.webAppUrl && state.master.webAppUrl.startsWith("https://script.google.com/")) {
+        el.webAppStatusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500";
+        el.webAppStatusText.textContent = "Web App terhubung — siap sync ke Google Sheets";
+        el.webAppStatusText.className = "text-[11px] font-medium text-emerald-700";
       } else {
-        result = [...result].sort((a, b) => b.__rowIndex - a.__rowIndex);
+        el.webAppStatusDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        el.webAppStatusText.textContent = "Tempel URL Web App lalu klik Simpan";
+        el.webAppStatusText.className = "text-[11px] font-medium text-amber-700";
       }
-
-      state.filteredRows = result;
-      state.pagination.page = 1;
-
-      const hasData = state.filteredRows.length > 0;
-      el.exportExcelBtn.disabled = !hasData;
-      el.tableExportExcelBtn.disabled = !hasData;
-
-      updateScorecards(state.filteredRows);
-      renderCatatanChart(state.filteredRows);
-      renderTableHeader();
-      renderTableBody();
     }
 
-    function updateScorecards(rows) {
-      el.scTotalRows.textContent = rows.length.toLocaleString("id-ID");
-      el.scTotalSub.textContent = `Dari ${state.rawRows.length.toLocaleString("id-ID")} total baris`;
-
-      if (state.cols.selisihHarga) {
-        let sumSelisihHarga = 0;
-        rows.forEach((r) => {
-          sumSelisihHarga += parseCurrencyNumber(r[state.cols.selisihHarga]);
-        });
-        el.scTotalSelisihHarga.textContent = formatRupiah(sumSelisihHarga);
-        el.scTotalSelisihHarga.classList.toggle("text-red-600", sumSelisihHarga < 0);
-        el.scTotalSelisihHarga.classList.toggle("text-blue-700", sumSelisihHarga >= 0);
-        el.scSelisihColInfo.textContent = `Kolom: ${state.cols.selisihHarga}`;
-      } else {
-        el.scTotalSelisihHarga.textContent = "Rp 0";
-        el.scTotalSelisihHarga.classList.remove("text-red-600");
-        el.scTotalSelisihHarga.classList.add("text-slate-500");
-        el.scSelisihColInfo.textContent = "Kolom selisih harga tidak terdeteksi";
-      }
-
-      const uniqueRak = new Set();
-      const uniquePic = new Set();
-      rows.forEach((r) => {
-        if (state.cols.rak) {
-          const v = String(r[state.cols.rak] ?? "").trim();
-          if (v) uniqueRak.add(v);
-        }
-        if (state.cols.pic) {
-          const v = String(r[state.cols.pic] ?? "").trim();
-          if (v) uniquePic.add(v);
-        }
-      });
-
-      el.scTotalRak.textContent = uniqueRak.size.toLocaleString("id-ID");
-      el.scTotalPic.textContent = uniquePic.size.toLocaleString("id-ID");
-    }
-
-    function renderCatatanChart(rows) {
-      const ctx = document.getElementById("catatanChart").getContext("2d");
-      const counts = new Map();
-
-      rows.forEach((r) => {
-        const rawNote = state.cols.catatan ? String(r[state.cols.catatan] ?? "").trim() : "";
-        const label = rawNote || "(Tanpa Catatan)";
-        counts.set(label, (counts.get(label) || 0) + 1);
-      });
-
-      const sortedEntries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-      const labels = sortedEntries.map(([k]) => k);
-      const dataVals = sortedEntries.map(([, v]) => v);
-
-      const palette = [
-        "#2563eb", "#0d9488", "#d97706", "#e11d48", "#7c3aed",
-        "#0284c7", "#16a34a", "#ea580c", "#4f46e5", "#64748b"
-      ];
-      const bgColors = labels.map((_, idx) => palette[idx % palette.length]);
-
-      if (state.chartInstance) {
-        state.chartInstance.destroy();
-      }
-
-      const isBar = state.chartType === "bar";
-
-      state.chartInstance = new Chart(ctx, {
-        type: isBar ? "bar" : "doughnut",
-        data: {
-          labels,
-          datasets: [{
-            label: "Jumlah Data",
-            data: dataVals,
-            backgroundColor: bgColors,
-            borderRadius: isBar ? 6 : 0,
-            maxBarThickness: 32
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          indexAxis: isBar ? "y" : "x",
-          onClick: (_, elements) => {
-            if (!elements || !elements.length || !state.cols.catatan) return;
-            const idx = elements[0].index;
-            const clickedLabel = labels[idx];
-            const filterVal = clickedLabel === "(Tanpa Catatan)" ? "" : clickedLabel;
-            if (state.filters.catatan === filterVal) {
-              state.filters.catatan = "";
-              el.filterCatatan.value = "";
-            } else if ([...el.filterCatatan.options].some((o) => o.value === filterVal)) {
-              state.filters.catatan = filterVal;
-              el.filterCatatan.value = filterVal;
-            }
-            applyFiltersAndRender();
-          },
-          plugins: {
-            legend: {
-              display: !isBar,
-              position: "bottom",
-              labels: { boxWidth: 12, font: { size: 11 } }
-            },
-            tooltip: {
-              callbacks: {
-                label: (context) => {
-                  const val = context.parsed.x ?? context.parsed.y ?? context.parsed ?? 0;
-                  return ` ${val} data`;
-                }
-              }
-            }
-          },
-          scales: isBar ? {
-            x: {
-              beginAtZero: true,
-              ticks: { precision: 0, font: { size: 11 } },
-              grid: { color: "#f1f5f9" }
-            },
-            y: {
-              ticks: { font: { size: 11 } },
-              grid: { display: false }
-            }
-          } : {}
-        }
-      });
-    }
-
-    function renderTableHeader() {
-      if (!state.headers.length) {
-        el.tableHead.innerHTML = "";
+    async function pingWebApp() {
+      const url = (state.master.webAppUrl || "").trim();
+      if (!url) {
+        showAlert("Masukkan URL Web App Google Apps Script terlebih dahulu.", "warn");
         return;
       }
-
-      const activeKey = state.sort.key || state.cols.update;
-      const ths = state.headers.map((h) => {
-        const isSorted = h === activeKey;
-        const arrow = isSorted ? (state.sort.dir === "asc" ? " ▲" : " ▼") : "";
-        return `
-          <th
-            data-col="${escapeHtml(h)}"
-            class="px-3 py-2.5 text-left border-b border-slate-200 cursor-pointer hover:bg-slate-100 transition ${isSorted ? "text-blue-700 bg-blue-50/60" : ""}"
-          >
-            <span>${escapeHtml(h)}</span>
-            <span class="text-[10px]">${arrow}</span>
-          </th>
-        `;
-      }).join("");
-
-      el.tableHead.innerHTML = `<tr>${ths}</tr>`;
-
-      el.tableHead.querySelectorAll("th[data-col]").forEach((th) => {
-        th.addEventListener("click", () => {
-          const col = th.getAttribute("data-col");
-          if (state.sort.key === col) {
-            state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
-          } else {
-            state.sort.key = col;
-            state.sort.dir = col === state.cols.update || col === state.cols.selisihHarga ? "desc" : "asc";
-          }
-          const sortKey = state.sort.key || state.cols.update;
-          state.filteredRows = sortRows(state.filteredRows, sortKey, state.sort.dir);
-          state.pagination.page = 1;
-          renderTableHeader();
-          renderTableBody();
-        });
-      });
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        showAlert(`Koneksi aktif: ${data.message} (Target: ${data.targetSheet})`, "success");
+      } catch (err) {
+        showAlert(`Gagal menghubungi Web App: ${err.message}`, "error");
+      }
     }
 
-    function renderTableBody() {
-      const total = state.filteredRows.length;
-      const pageSize = state.pagination.pageSize;
-      const totalPages = Math.max(1, Math.ceil(total / pageSize));
-      if (state.pagination.page > totalPages) state.pagination.page = totalPages;
-
-      const page = state.pagination.page;
-      const startIdx = (page - 1) * pageSize;
-      const endIdx = Math.min(startIdx + pageSize, total);
-      const pageRows = state.filteredRows.slice(startIdx, endIdx);
-
-      if (!pageRows.length) {
-        const colspan = Math.max(1, state.headers.length);
-        el.tableBody.innerHTML = `
-          <tr>
-            <td colspan="${colspan}" class="px-4 py-8 text-center text-slate-500 text-sm">
-              Tidak ada data stok opname yang sesuai dengan filter/pencarian.
-            </td>
-          </tr>
-        `;
-      } else {
-        el.tableBody.innerHTML = pageRows.map((row, idx) => {
-          const isLatestOverall =
-            startIdx === 0 &&
-            idx === 0 &&
-            (state.sort.key === null || state.sort.key === state.cols.update) &&
-            state.sort.dir === "desc";
-
-          const tds = state.headers.map((h, cIdx) => {
-            let rawVal = row[h] ?? "";
-            let displayVal = escapeHtml(String(rawVal));
-            let extraClass = "text-slate-700";
-
-            if (h === state.cols.selisihHarga) {
-              const num = parseCurrencyNumber(rawVal);
-              displayVal = formatRupiah(num);
-              extraClass = num < 0
-                ? "font-semibold text-red-600 text-right"
-                : num > 0
-                  ? "font-semibold text-emerald-700 text-right"
-                  : "text-slate-600 text-right";
-            }
-
-            const badge = cIdx === 0 && isLatestOverall
-              ? `<span class="ml-1.5 inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-blue-100 text-blue-800 align-middle">TERBARU</span>`
-              : "";
-
-            return `<td class="px-3 py-2.5 ${extraClass}">${displayVal}${badge}</td>`;
-          }).join("");
-
-          return `<tr class="${isLatestOverall ? "bg-blue-50/40" : "hover:bg-slate-50"}">${tds}</tr>`;
-        }).join("");
-      }
-
-      el.paginationInfo.textContent = total === 0
-        ? "Menampilkan 0 data"
-        : `Menampilkan ${startIdx + 1}–${endIdx} dari ${total.toLocaleString("id-ID")} data`;
-      el.pageIndicator.textContent = `Hal ${page} / ${totalPages}`;
-      el.prevPageBtn.disabled = page <= 1;
-      el.nextPageBtn.disabled = page >= totalPages;
-    }
-
-    function exportToExcel() {
-      if (!state.filteredRows.length || !state.headers.length) {
-        showAlert("Tidak ada data yang tersedia untuk diexport ke Excel.", "warn");
-        return;
-      }
-
-      if (typeof XLSX === "undefined") {
-        showAlert("Library Excel belum selesai dimuat. Silakan coba beberapa saat lagi.", "error");
-        return;
-      }
-
-      const exportData = state.filteredRows.map((row) => {
-        const cleanObj = {};
-        state.headers.forEach((h) => {
-          if (h === state.cols.selisihHarga) {
-            cleanObj[h] = parseCurrencyNumber(row[h]);
-          } else {
-            cleanObj[h] = row[h] ?? "";
-          }
-        });
-        return cleanObj;
-      });
-
-      const worksheet = XLSX.utils.json_to_sheet(exportData, { header: state.headers });
-
-      worksheet["!cols"] = state.headers.map((h) => {
-        const maxLen = Math.max(
-          h.length,
-          ...exportData.slice(0, 200).map((r) => String(r[h] ?? "").length)
-        );
-        return { wch: Math.min(Math.max(maxLen + 3, 12), 45) };
-      });
-
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Hasil Stok Opname");
-
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, "0");
-      const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-      const fileName = `Hasil_Stok_Opname_${timestamp}.xlsx`;
-
-      XLSX.writeFile(workbook, fileName);
-    }
-
-    // =========================================================
-    // LOGIKA MODUL MASTER PRODUK (template_master_produk)
-    // =========================================================
     function getActiveMasterHeaders() {
       if (state.master.headers.length > 0) return state.master.headers;
       if (state.master.sheetHeaders.length > 0) return state.master.sheetHeaders;
@@ -1391,7 +670,8 @@
 
     function updateMasterHeaderPreview() {
       const cols = getActiveMasterHeaders();
-      el.masterHeaderPreview.innerHTML = `<span class="font-semibold text-slate-700">Kolom template (${cols.length}):</span> ${cols.map((c) => `<code class="bg-white px-1 py-0.5 border border-slate-200 rounded mx-0.5">${escapeHtml(c)}</code>`).join(" ")}`;
+      el.masterHeaderPreview.innerHTML = `<span class="font-semibold text-slate-700">Kolom (${cols.length}):</span> ` +
+        cols.map((c) => `<code class="bg-white px-1.5 py-0.5 border border-slate-200 rounded mx-0.5 text-slate-800">${escapeHtml(c)}</code>`).join(" ");
     }
 
     function applyMasterFiltersAndRender() {
@@ -1400,8 +680,7 @@
 
       let result = state.master.rawRows.filter((row) => {
         if (!q) return true;
-        const haystack = cols.map((h) => String(row[h] ?? "")).join(" ").toLowerCase();
-        return haystack.includes(q);
+        return cols.some((h) => String(row[h] ?? "").toLowerCase().includes(q));
       });
 
       if (state.master.sortKey) {
@@ -1412,15 +691,7 @@
           const strB = String(b[key] ?? "").trim();
           const numA = Number(strA.replace(/[^0-9.-]/g, ""));
           const numB = Number(strB.replace(/[^0-9.-]/g, ""));
-          const bothNumeric =
-            strA !== "" &&
-            strB !== "" &&
-            !Number.isNaN(numA) &&
-            !Number.isNaN(numB) &&
-            /^[+-]?[\d.,\s]+$/.test(strA) &&
-            /^[+-]?[\d.,\s]+$/.test(strB);
-
-          if (bothNumeric && numA !== numB) {
+          if (strA !== "" && strB !== "" && !Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
             return (numA - numB) * factor;
           }
           return strA.localeCompare(strB, "id", { sensitivity: "base" }) * factor;
@@ -1430,37 +701,21 @@
       state.master.filteredRows = result;
       state.master.page = 1;
       el.masterTotalBadge.textContent = result.length.toLocaleString("id-ID");
-
       renderMasterTableHeader();
       renderMasterTableBody();
     }
 
     function renderMasterTableHeader() {
       const cols = getActiveMasterHeaders();
-      if (!cols.length) {
-        el.masterTableHead.innerHTML = "";
-        return;
-      }
-
       const ths = cols.map((h) => {
         const isSorted = h === state.master.sortKey;
         const arrow = isSorted ? (state.master.sortDir === "asc" ? " ▲" : " ▼") : "";
-        return `
-          <th
-            data-master-col="${escapeHtml(h)}"
-            class="px-3 py-2.5 text-left border-b border-slate-200 cursor-pointer hover:bg-slate-100 transition ${isSorted ? "text-indigo-700 bg-indigo-50/70" : ""}"
-          >
-            <span>${escapeHtml(h)}</span>
-            <span class="text-[10px]">${arrow}</span>
-          </th>
-        `;
+        return `<th data-mcol="${escapeHtml(h)}" class="px-3 py-2.5 text-left border-b border-slate-200 cursor-pointer hover:bg-slate-100 ${isSorted ? "text-indigo-700 bg-indigo-50/70" : ""}">${escapeHtml(h)}<span class="text-[10px]">${arrow}</span></th>`;
       }).join("");
-
       el.masterTableHead.innerHTML = `<tr><th class="px-3 py-2.5 text-left border-b border-slate-200 text-slate-400 w-10">#</th>${ths}</tr>`;
-
-      el.masterTableHead.querySelectorAll("th[data-master-col]").forEach((th) => {
+      el.masterTableHead.querySelectorAll("th[data-mcol]").forEach((th) => {
         th.addEventListener("click", () => {
-          const col = th.getAttribute("data-master-col");
+          const col = th.getAttribute("data-mcol");
           if (state.master.sortKey === col) {
             state.master.sortDir = state.master.sortDir === "asc" ? "desc" : "asc";
           } else {
@@ -1479,79 +734,43 @@
       const totalPages = Math.max(1, Math.ceil(total / pageSize));
       if (state.master.page > totalPages) state.master.page = totalPages;
 
-      const page = state.master.page;
-      const startIdx = (page - 1) * pageSize;
+      const startIdx = (state.master.page - 1) * pageSize;
       const endIdx = Math.min(startIdx + pageSize, total);
       const pageRows = state.master.filteredRows.slice(startIdx, endIdx);
 
       if (!pageRows.length) {
-        el.masterTableBody.innerHTML = `
-          <tr>
-            <td colspan="${cols.length + 1}" class="px-4 py-8 text-center text-slate-500 text-sm">
-              Tidak ada data master produk yang ditemukan.
-            </td>
-          </tr>
-        `;
+        el.masterTableBody.innerHTML = `<tr><td colspan="${cols.length + 1}" class="px-4 py-8 text-center text-slate-500">Tidak ada data master produk.</td></tr>`;
       } else {
         el.masterTableBody.innerHTML = pageRows.map((row, idx) => {
-          const rowNo = startIdx + idx + 1;
-          const tds = cols.map((h) => {
-            const val = escapeHtml(String(row[h] ?? ""));
-            return `<td class="px-3 py-2 text-slate-700">${val}</td>`;
-          }).join("");
-          return `<tr class="hover:bg-slate-50"><td class="px-3 py-2 text-slate-400 text-xs">${rowNo}</td>${tds}</tr>`;
+          const tds = cols.map((h) => `<td class="px-3 py-2 text-slate-700">${escapeHtml(row[h] ?? "")}</td>`).join("");
+          return `<tr class="hover:bg-slate-50"><td class="px-3 py-2 text-slate-400 text-xs">${startIdx + idx + 1}</td>${tds}</tr>`;
         }).join("");
       }
 
       el.masterPaginationInfo.textContent = total === 0
         ? "Menampilkan 0 data"
-        : `Menampilkan ${startIdx + 1}–${endIdx} dari ${total.toLocaleString("id-ID")} data master produk`;
-      el.masterPageIndicator.textContent = `Hal ${page} / ${totalPages}`;
-      el.masterPrevPageBtn.disabled = page <= 1;
-      el.masterNextPageBtn.disabled = page >= totalPages;
+        : `Menampilkan ${startIdx + 1}–${endIdx} dari ${total.toLocaleString("id-ID")} data`;
+      el.masterPageIndicator.textContent = `Hal ${state.master.page} / ${totalPages}`;
+      el.masterPrevPageBtn.disabled = state.master.page <= 1;
+      el.masterNextPageBtn.disabled = state.master.page >= totalPages;
     }
 
     function buildSampleMasterRows(cols) {
-      // Gunakan 3 baris pertama dari sheet jika sudah ada, atau buat baris contoh berdasarkan nama kolom
-      const sampleFromSheet = state.master.rawRows.slice(0, 3).map((r) => {
-        const obj = {};
-        cols.forEach((c) => {
-          obj[c] = r[c] ?? "";
+      if (state.master.rawRows.length > 0) {
+        return state.master.rawRows.slice(0, 3).map((r) => {
+          const obj = {};
+          cols.forEach((c) => { obj[c] = r[c] ?? ""; });
+          return obj;
         });
-        return obj;
-      });
-
-      if (sampleFromSheet.length > 0) return sampleFromSheet;
-
-      const samples = [
-        { kode: "PRD-001", barcode: "8991234500011", nama: "Contoh Produk A 500ml", kat: "Minuman", sat: "PCS", rak: "A-01", stok: 50, harga: 12500 },
-        { kode: "PRD-002", barcode: "8991234500028", nama: "Contoh Produk B 1kg", kat: "Sembako", sat: "PACK", rak: "B-02", stok: 30, harga: 25000 }
-      ];
-
-      return samples.map((s) => {
-        const obj = {};
-        cols.forEach((c) => {
-          const norm = normalizeHeader(c);
-          if (norm.includes("kode") || norm.includes("sku") || norm.includes("id")) obj[c] = s.kode;
-          else if (norm.includes("barcode") || norm.includes("ean")) obj[c] = s.barcode;
-          else if (norm.includes("nama") || norm.includes("produk") || norm.includes("barang") || norm.includes("item")) obj[c] = s.nama;
-          else if (norm.includes("kategori") || norm.includes("group")) obj[c] = s.kat;
-          else if (norm.includes("satuan") || norm.includes("uom") || norm.includes("unit")) obj[c] = s.sat;
-          else if (norm.includes("rak") || norm.includes("lokasi")) obj[c] = s.rak;
-          else if (norm.includes("stok") || norm.includes("qty") || norm.includes("sistem")) obj[c] = s.stok;
-          else if (norm.includes("harga") || norm.includes("price")) obj[c] = s.harga;
-          else obj[c] = "";
-        });
-        return obj;
-      });
+      }
+      return [{ Barcode: "00035619", Nama_Produk: "C/DEKKSON ELECTRONIC LOCK ELP 9419 MF", Satuan: "PSG", Kategori: "DEKKSON", Stok_Sistem: 2, Harga: 1000000 }];
     }
 
     function downloadMasterTemplate(format) {
       const cols = getActiveMasterHeaders();
-      const sampleRows = buildSampleMasterRows(cols);
-
+      const rows = buildSampleMasterRows(cols);
       if (format === "csv") {
-        const csv = Papa.unparse({ fields: cols, data: sampleRows });
+        const csv = Papa.unparse({ fields: cols, data: rows });
         const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -1561,13 +780,7 @@
         URL.revokeObjectURL(url);
         return;
       }
-
-      if (typeof XLSX === "undefined") {
-        showAlert("Library Excel belum selesai dimuat. Silakan coba beberapa saat lagi.", "error");
-        return;
-      }
-
-      const ws = XLSX.utils.json_to_sheet(sampleRows, { header: cols });
+      const ws = XLSX.utils.json_to_sheet(rows, { header: cols });
       ws["!cols"] = cols.map((h) => ({ wch: Math.max(h.length + 5, 16) }));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "template_master_produk");
@@ -1577,46 +790,82 @@
     function exportMasterExcel() {
       const cols = getActiveMasterHeaders();
       if (!state.master.filteredRows.length) {
-        showAlert("Tidak ada data master produk untuk diexport.", "warn");
+        showAlert("Tidak ada data untuk diexport.", "warn");
         return;
       }
-
       const data = state.master.filteredRows.map((r) => {
         const obj = {};
-        cols.forEach((c) => {
-          obj[c] = r[c] ?? "";
-        });
+        cols.forEach((c) => { obj[c] = r[c] ?? ""; });
         return obj;
       });
-
       const ws = XLSX.utils.json_to_sheet(data, { header: cols });
-      ws["!cols"] = cols.map((h) => ({ wch: Math.max(h.length + 4, 15) }));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "template_master_produk");
       XLSX.writeFile(wb, "template_master_produk_update.xlsx");
     }
 
-    async function copyMasterTsvToClipboard() {
-      const cols = getActiveMasterHeaders();
-      if (!state.master.filteredRows.length) {
-        showAlert("Tidak ada data untuk disalin.", "warn");
-        return;
+    async function syncMasterRowsToGoogleSheet(headersToSend, rowsToSend, mode) {
+      const url = (state.master.webAppUrl || DEFAULT_APPS_SCRIPT_URL).trim();
+      if (!url || !url.startsWith("https://script.google.com/")) {
+        showAlert("Tabel di browser sudah diperbarui. Isi URL Web App Apps Script terlebih dahulu agar data di Google Sheets ikut berubah.", "warn");
+        return false;
+      }
+      if (!rowsToSend || !rowsToSend.length) {
+        showAlert("Tidak ada baris data untuk dikirim ke Google Sheets.", "warn");
+        return false;
       }
 
-      const lines = [cols.join("\t")];
-      state.master.filteredRows.forEach((row) => {
-        const vals = cols.map((c) => String(row[c] ?? "").replace(/[\t\r\n]+/g, " "));
-        lines.push(vals.join("\t"));
+      el.pushToSheetNowBtn.disabled = true;
+      el.pushSheetSpinner.classList.remove("hidden");
+      el.masterSyncBadge.textContent = "Mengirim data ke Google Sheets...";
+
+      const cleanRows = rowsToSend.map((r) => {
+        const obj = {};
+        headersToSend.forEach((h) => { obj[h] = r[h] !== undefined && r[h] !== null ? r[h] : ""; });
+        return obj;
       });
 
+      const CHUNK_SIZE = 1000;
       try {
-        await navigator.clipboard.writeText(lines.join("\n"));
-        showAlert(
-          `Berhasil menyalin ${state.master.filteredRows.length} baris! Silakan buka Google Sheets tab "template_master_produk", klik sel A1, lalu tekan Ctrl+V (Paste).`,
-          "success"
-        );
+        for (let i = 0; i < cleanRows.length; i += CHUNK_SIZE) {
+          const chunk = cleanRows.slice(i, i + CHUNK_SIZE);
+          const isFirstChunk = i === 0;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              token: state.master.webAppToken || DEFAULT_APPS_SCRIPT_TOKEN,
+              mode: mode,
+              isFirstChunk: isFirstChunk,
+              headers: headersToSend,
+              rows: chunk
+            })
+          });
+          const text = await res.text();
+          let json;
+          try {
+            json = JSON.parse(text);
+          } catch (_) {
+            throw new Error("Respons Web App bukan JSON. Pastikan akses Web App diatur ke 'Anyone'.");
+          }
+          if (json.status !== "success") {
+            throw new Error(json.message || "Gagal menyimpan ke Google Sheets.");
+          }
+        }
+
+        const nowStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        el.masterSyncBadge.textContent = `Tersimpan di Google Sheets (${nowStr}) — ${cleanRows.length} baris`;
+        el.masterUploadStatus.innerHTML = `<span class="text-emerald-700 font-semibold">Berhasil mengubah data di Google Sheets tab <code>template_master_produk</code> (${cleanRows.length} baris).</span>`;
+        showAlert(`Sukses! ${cleanRows.length} baris data telah diperbarui di Google Sheets tab template_master_produk.`, "success");
+        return true;
       } catch (err) {
-        showAlert("Gagal mengakses clipboard browser. Gunakan tombol Export Data (.xlsx) lalu impor ke Google Sheets.", "warn");
+        console.error(err);
+        el.masterSyncBadge.textContent = "Gagal sync ke Google Sheets";
+        showAlert(`Gagal sync ke Google Sheets: ${err.message}`, "error");
+        return false;
+      } finally {
+        el.pushToSheetNowBtn.disabled = false;
+        el.pushSheetSpinner.classList.add("hidden");
       }
     }
 
@@ -1625,10 +874,10 @@
       const mode = document.querySelector('input[name="uploadMode"]:checked')?.value || "replace";
       const fileName = file.name.toLowerCase();
 
-      const processParsedRecords = (uploadedHeaders, uploadedRows) => {
+      const processRecords = async (uploadedHeaders, uploadedRows) => {
         const cleanHeaders = uploadedHeaders.map((h) => String(h).trim()).filter(Boolean);
         if (!cleanHeaders.length) {
-          showAlert("Header kolom tidak ditemukan di dalam file yang diunggah.", "error");
+          showAlert("Header kolom tidak ditemukan pada file.", "error");
           return;
         }
 
@@ -1643,62 +892,55 @@
           .filter((r) => cleanHeaders.some((h) => String(r[h] ?? "").trim() !== ""));
 
         if (!cleanRows.length) {
-          showAlert("File tidak berisi baris data yang valid.", "warn");
+          showAlert("Tidak ada baris data valid di dalam file.", "warn");
           return;
         }
 
         if (mode === "append" && state.master.rawRows.length > 0) {
-          const baseHeaders = getActiveMasterHeaders();
-          const mergedHeaders = [...new Set([...baseHeaders, ...cleanHeaders])];
-          const normalizedUploaded = cleanRows.map((r, i) => {
+          const mergedHeaders = [...new Set([...getActiveMasterHeaders(), ...cleanHeaders])];
+          const normalized = cleanRows.map((r, i) => {
             const obj = { __rowIndex: state.master.rawRows.length + i };
-            mergedHeaders.forEach((h) => {
-              obj[h] = r[h] !== undefined ? r[h] : "";
-            });
+            mergedHeaders.forEach((h) => { obj[h] = r[h] !== undefined ? r[h] : ""; });
             return obj;
           });
           state.master.headers = mergedHeaders;
-          state.master.rawRows = [...state.master.rawRows, ...normalizedUploaded];
+          state.master.rawRows = [...state.master.rawRows, ...normalized];
         } else {
           state.master.headers = cleanHeaders;
           state.master.rawRows = cleanRows;
         }
 
         state.master.sortKey = null;
-        state.master.sourceLabel = `File Upload: ${file.name}`;
-        el.masterUploadStatus.innerHTML = `Sumber aktif: <strong class="text-indigo-700">${escapeHtml(file.name)}</strong> (${state.master.rawRows.length} baris siap di tab <code>template_master_produk</code>)`;
+        el.masterUploadStatus.innerHTML = `File aktif: <strong class="text-indigo-700">${escapeHtml(file.name)}</strong> (${cleanRows.length} baris)`;
         updateMasterHeaderPreview();
         applyMasterFiltersAndRender();
-        showAlert(
-          `Upload berhasil! ${cleanRows.length} baris dari "${file.name}" telah dimuat ke tabel template_master_produk.`,
-          "success"
-        );
+
+        if (el.autoSyncSheetCheckbox.checked) {
+          const colsForSheet = getActiveMasterHeaders();
+          const rowsForSheet = mode === "append" ? cleanRows : state.master.rawRows;
+          await syncMasterRowsToGoogleSheet(colsForSheet, rowsForSheet, mode);
+        }
       };
 
       if (fileName.endsWith(".csv")) {
         Papa.parse(file, {
           header: true,
           skipEmptyLines: true,
-          complete: (res) => {
-            processParsedRecords(res.meta?.fields || [], res.data || []);
-          },
-          error: (err) => {
-            showAlert(`Gagal membaca file CSV: ${err.message}`, "error");
-          }
+          complete: (res) => processRecords(res.meta?.fields || [], res.data || []),
+          error: (err) => showAlert(`Gagal baca CSV: ${err.message}`, "error")
         });
       } else {
         const reader = new FileReader();
         reader.onload = (evt) => {
           try {
             const data = new Uint8Array(evt.target.result);
-            const workbook = XLSX.read(data, { type: "array" });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-            const headerRow = XLSX.utils.sheet_to_json(worksheet, { header: 1 })[0] || [];
-            processParsedRecords(headerRow, jsonRows);
+            const wb = XLSX.read(data, { type: "array" });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
+            const headerRow = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false })[0] || [];
+            processRecords(headerRow, jsonRows);
           } catch (err) {
-            showAlert(`Gagal membaca file Excel: ${err.message}`, "error");
+            showAlert(`Gagal baca Excel: ${err.message}`, "error");
           }
         };
         reader.readAsArrayBuffer(file);
@@ -1706,29 +948,18 @@
     }
 
     async function loadMasterCsvData() {
-      el.masterSyncBadge.textContent = "Menyinkronkan master produk...";
+      el.masterSyncBadge.textContent = "Memuat data master dari Google Sheets...";
       try {
-        const cacheBuster = `${MASTER_CSV_URL}${MASTER_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
-        const response = await fetch(cacheBuster, { cache: "no-store" });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-        const csvText = await response.text();
-        const parsed = Papa.parse(csvText, {
-          header: true,
-          skipEmptyLines: true
-        });
-
-        const headers = (parsed.meta && parsed.meta.fields ? parsed.meta.fields : [])
-          .map((h) => String(h).trim())
-          .filter(Boolean);
-
+        const url = `${MASTER_CSV_URL}${MASTER_CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const csvText = await res.text();
+        const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+        const headers = (parsed.meta?.fields || []).map((h) => String(h).trim()).filter(Boolean);
         const cleanRows = (parsed.data || [])
-          .map((r, index) => {
-            const obj = { __rowIndex: index };
-            headers.forEach((h) => {
-              obj[h] = r[h] !== undefined ? r[h] : "";
-            });
+          .map((r, i) => {
+            const obj = { __rowIndex: i };
+            headers.forEach((h) => { obj[h] = r[h] !== undefined ? r[h] : ""; });
             return obj;
           })
           .filter((r) => headers.some((h) => String(r[h] ?? "").trim() !== ""));
@@ -1737,10 +968,9 @@
         state.master.headers = headers;
         state.master.rawRows = cleanRows;
         state.master.sortKey = null;
-        state.master.sourceLabel = "Google Sheets (gid=0)";
 
-        el.masterSyncBadge.textContent = `Tersinkron (${cleanRows.length} produk)`;
-        el.masterUploadStatus.innerHTML = `Sumber aktif: Google Sheets CSV (<code class="bg-slate-100 px-1 rounded">gid=0</code> — ${cleanRows.length} baris)`;
+        const nowStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        el.masterSyncBadge.textContent = `Sinkron CSV (${nowStr}) — ${cleanRows.length} item`;
         updateMasterHeaderPreview();
         applyMasterFiltersAndRender();
       } catch (err) {
@@ -1751,247 +981,261 @@
       }
     }
 
-    function escapeHtml(str) {
-      return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    // =========================================================
+    // LOGIKA DASHBOARD STOK OPNAME
+    // =========================================================
+    function normalizeHeader(h) {
+      return String(h || "").toLowerCase().replace(/[^a-z0-9]/g, " ").trim().replace(/\s+/g, " ");
     }
 
-    async function loadCsvData() {
-      hideAlert();
-      el.refreshBtn.disabled = true;
-      el.refreshIcon.classList.add("animate-spin");
-      el.syncStatus.textContent = "Menyinkronkan data CSV...";
-
-      try {
-        const cacheBuster = `${CSV_URL}${CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
-        const response = await fetch(cacheBuster, { cache: "no-store" });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status} saat mengambil CSV`);
+    function detectColumns(headers) {
+      const find = (pats) => {
+        for (const p of pats) {
+          const found = headers.find((h) => normalizeHeader(h).includes(p));
+          if (found) return found;
         }
-        const csvText = await response.text();
+        return null;
+      };
+      const selisihHarga = find(["selisih harga", "selisih_harga", "nilai selisih", "harga selisih"]);
+      const waktuKirim = find(["waktu kirim", "waktu_kirim", "timestamp", "waktu", "tanggal", "date", "update"]);
+      return {
+        waktuKirim,
+        update: waktuKirim,
+        rak: find(["rak", "rack", "lokasi rak", "bin"]),
+        pic: find(["pic", "petugas", "checker", "user"]),
+        catatan: find(["catatan", "note", "keterangan", "status"]),
+        selisihHarga
+      };
+    }
 
-        const parsed = Papa.parse(csvText, {
-          header: true,
-          skipEmptyLines: true
-        });
+    function parseCurrencyNumber(val) {
+      if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+      let str = String(val ?? "").trim();
+      if (!str || str === "-") return 0;
+      const neg = str.includes("-") || /^\(.*\)$/.test(str);
+      str = str.replace(/[^0-9.,]/g, "");
+      if (!str) return 0;
+      if (str.includes(".") && str.includes(",")) {
+        str = str.lastIndexOf(",") > str.lastIndexOf(".") ? str.replace(/\./g, "").replace(",", ".") : str.replace(/,/g, "");
+      } else if (str.includes(",")) {
+        const p = str.split(",");
+        str = p.length === 2 && p[1].length === 3 ? p.join("") : str.replace(",", ".");
+      } else if (str.includes(".")) {
+        const p = str.split(".");
+        if (p.length > 2 || (p.length === 2 && p[1].length === 3)) str = p.join("");
+      }
+      const n = parseFloat(str);
+      return Number.isFinite(n) ? (neg ? -Math.abs(n) : n) : 0;
+    }
 
-        const headers = (parsed.meta && parsed.meta.fields ? parsed.meta.fields : [])
-          .map((h) => String(h).trim())
-          .filter(Boolean);
+    function formatRupiah(num) {
+      const n = Number.isFinite(num) ? num : 0;
+      return `${n < 0 ? "-" : ""}Rp ${Math.abs(Math.round(n)).toLocaleString("id-ID")}`;
+    }
 
-        const cleanRows = (parsed.data || [])
-          .map((r, index) => {
-            const obj = { __rowIndex: index };
-            headers.forEach((h) => {
-              obj[h] = r[h] !== undefined ? r[h] : "";
-            });
+    function parseWaktuKirimParts(val) {
+      const s = String(val ?? "").trim();
+      if (!s) return { dateStr: "", timeStr: "", ts: NaN };
+      const pad = (n) => String(n).padStart(2, "0");
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[T\s]+(\d{1,2})[:.](\d{1,2})(?:[:.](\d{1,2}))?)?/);
+      if (m) {
+        const first = parseInt(m[1], 10), second = parseInt(m[2], 10);
+        let year = parseInt(m[3], 10); if (year < 100) year += 2000;
+        const month = first > 12 && second <= 12 ? second - 1 : first - 1;
+        const day = first > 12 && second <= 12 ? first : second;
+        const hr = m[4] ? parseInt(m[4], 10) : 0;
+        const mn = m[5] ? parseInt(m[5], 10) : 0;
+        const sc = m[6] ? parseInt(m[6], 10) : 0;
+        const dt = new Date(year, month, day, hr, mn, sc);
+        if (!Number.isNaN(dt.getTime())) {
+          return {
+            dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
+            timeStr: m[4] ? `${pad(hr)}:${pad(mn)}:${pad(sc)}` : "",
+            ts: dt.getTime()
+          };
+        }
+      }
+      const p = Date.parse(s);
+      if (!Number.isNaN(p)) {
+        const dt = new Date(p);
+        return {
+          dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
+          timeStr: `${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`,
+          ts: dt.getTime()
+        };
+      }
+      return { dateStr: "", timeStr: "", ts: NaN };
+    }
+
+    function applyFiltersAndRender() {
+      const q = state.filters.search.trim().toLowerCase();
+      let res = state.rawRows.filter((row) => {
+        if (state.cols.rak && state.filters.rak && String(row[state.cols.rak] ?? "").trim() !== state.filters.rak) return false;
+        if (state.cols.pic && state.filters.pic && String(row[state.cols.pic] ?? "").trim() !== state.filters.pic) return false;
+        if (state.cols.catatan && state.filters.catatan && String(row[state.cols.catatan] ?? "").trim() !== state.filters.catatan) return false;
+        const tCol = state.cols.waktuKirim || state.cols.update;
+        if (tCol && (state.filters.dateFrom || state.filters.dateTo || state.filters.timeFrom || state.filters.timeTo)) {
+          const parts = parseWaktuKirimParts(row[tCol]);
+          if (state.filters.dateFrom && (!parts.dateStr || parts.dateStr < state.filters.dateFrom)) return false;
+          if (state.filters.dateTo && (!parts.dateStr || parts.dateStr > state.filters.dateTo)) return false;
+          if (state.filters.timeFrom && (!parts.timeStr || parts.timeStr < state.filters.timeFrom)) return false;
+          if (state.filters.timeTo && (!parts.timeStr || parts.timeStr > state.filters.timeTo)) return false;
+        }
+        if (q && !state.headers.map((h) => String(row[h] ?? "")).join(" ").toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      res = [...res].sort((a, b) => b.__rowIndex - a.__rowIndex);
+      state.filteredRows = res;
+      state.pagination.page = 1;
+
+      el.scTotalRows.textContent = res.length.toLocaleString("id-ID");
+      el.scTotalSub.textContent = `Dari ${state.rawRows.length.toLocaleString("id-ID")} baris`;
+
+      let sumSelisih = 0;
+      const raks = new Set(), pics = new Set();
+      res.forEach((r) => {
+        if (state.cols.selisihHarga) sumSelisih += parseCurrencyNumber(r[state.cols.selisihHarga]);
+        if (state.cols.rak && String(r[state.cols.rak] ?? "").trim()) raks.add(String(r[state.cols.rak]).trim());
+        if (state.cols.pic && String(r[state.cols.pic] ?? "").trim()) pics.add(String(r[state.cols.pic]).trim());
+      });
+      el.scTotalSelisihHarga.textContent = formatRupiah(sumSelisih);
+      el.scSelisihColInfo.textContent = state.cols.selisihHarga ? `Kolom: ${state.cols.selisihHarga}` : "Tidak ada kolom selisih";
+      el.scTotalRak.textContent = raks.size.toLocaleString("id-ID");
+      el.scTotalPic.textContent = pics.size.toLocaleString("id-ID");
+
+      renderChart(res);
+      renderSoTable();
+    }
+
+    function renderChart(rows) {
+      const ctx = document.getElementById("catatanChart").getContext("2d");
+      const counts = new Map();
+      rows.forEach((r) => {
+        const label = (state.cols.catatan ? String(r[state.cols.catatan] ?? "").trim() : "") || "(Tanpa Catatan)";
+        counts.set(label, (counts.get(label) || 0) + 1);
+      });
+      const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      if (state.chartInstance) state.chartInstance.destroy();
+      state.chartInstance = new Chart(ctx, {
+        type: state.chartType,
+        data: {
+          labels: entries.map(([k]) => k),
+          datasets: [{
+            label: "Jumlah Data",
+            data: entries.map(([, v]) => v),
+            backgroundColor: ["#2563eb", "#0d9488", "#d97706", "#e11d48", "#7c3aed", "#16a34a", "#64748b"]
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: state.chartType === "bar" ? "y" : "x" }
+      });
+    }
+
+    function renderSoTable() {
+      el.tableHead.innerHTML = state.headers.length
+        ? `<tr>${state.headers.map((h) => `<th class="px-3 py-2.5 text-left border-b border-slate-200">${escapeHtml(h)}</th>`).join("")}</tr>`
+        : "";
+      const total = state.filteredRows.length;
+      const pageSize = state.pagination.pageSize;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const start = (state.pagination.page - 1) * pageSize;
+      const end = Math.min(start + pageSize, total);
+      const slice = state.filteredRows.slice(start, end);
+
+      el.tableBody.innerHTML = slice.length
+        ? slice.map((r) => `<tr>${state.headers.map((h) => `<td class="px-3 py-2 text-slate-700">${escapeHtml(r[h] ?? "")}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${Math.max(1, state.headers.length)}" class="px-4 py-8 text-center text-slate-500">Tidak ada data.</td></tr>`;
+
+      el.paginationInfo.textContent = total ? `Menampilkan ${start + 1}–${end} dari ${total.toLocaleString("id-ID")} data` : "Menampilkan 0 data";
+      el.pageIndicator.textContent = `Hal ${state.pagination.page} / ${totalPages}`;
+      el.prevPageBtn.disabled = state.pagination.page <= 1;
+      el.nextPageBtn.disabled = state.pagination.page >= totalPages;
+    }
+
+    async function loadSoCsvData() {
+      try {
+        const url = `${CSV_URL}${CSV_URL.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const parsed = Papa.parse(await res.text(), { header: true, skipEmptyLines: true });
+        const headers = (parsed.meta?.fields || []).map((h) => String(h).trim()).filter(Boolean);
+        const rows = (parsed.data || [])
+          .map((r, i) => {
+            const obj = { __rowIndex: i };
+            headers.forEach((h) => { obj[h] = r[h] ?? ""; });
             return obj;
           })
           .filter((r) => headers.some((h) => String(r[h] ?? "").trim() !== ""));
 
         state.headers = headers;
-        state.rawRows = cleanRows;
+        state.rawRows = rows;
         state.cols = detectColumns(headers);
-        state.sort.key = state.cols.update || null;
-        state.sort.dir = "desc";
+        el.waktuKirimColBadge.textContent = state.cols.waktuKirim ? `Kolom waktu: "${state.cols.waktuKirim}"` : "Kolom waktu tidak terdeteksi";
 
-        const detectedTimeCol = state.cols.waktuKirim || state.cols.update;
-        el.waktuKirimColBadge.textContent = detectedTimeCol
-          ? `Kolom Waktu_Kirim terdeteksi: "${detectedTimeCol}"`
-          : "Kolom Waktu_Kirim tidak ditemukan di header CSV";
-
-        populateFilterOptions(cleanRows);
+        const fillSel = (sel, col, lbl) => {
+          const vals = [...new Set(rows.map((r) => col ? String(r[col] ?? "").trim() : "").filter(Boolean))].sort();
+          sel.innerHTML = `<option value="">${lbl}</option>` + vals.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+        };
+        fillSel(el.filterRak, state.cols.rak, "Semua Rak");
+        fillSel(el.filterPic, state.cols.pic, "Semua PIC");
+        fillSel(el.filterCatatan, state.cols.catatan, "Semua Catatan");
         applyFiltersAndRender();
-
-        const nowStr = new Date().toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit"
-        });
-        el.syncStatus.textContent = `Update sinkron: ${nowStr} (${cleanRows.length} baris)`;
       } catch (err) {
         console.error(err);
-        el.syncStatus.textContent = "Gagal memuat data CSV";
-        showAlert(
-          `Gagal mengambil data dari Google Sheets CSV (${err.message}). Periksa koneksi internet atau status Publish to Web spreadsheet.`,
-          "error"
-        );
-      } finally {
-        el.refreshBtn.disabled = false;
-        el.refreshIcon.classList.remove("animate-spin");
       }
     }
 
-    function clearWaktuFilters() {
-      state.filters.dateFrom = "";
-      state.filters.dateTo = "";
-      state.filters.timeFrom = "";
-      state.filters.timeTo = "";
-      el.filterDateFrom.value = "";
-      el.filterDateTo.value = "";
-      el.filterTimeFrom.value = "";
-      el.filterTimeTo.value = "";
+    async function refreshAll() {
+      el.refreshBtn.disabled = true;
+      el.refreshIcon.classList.add("animate-spin");
+      el.syncStatus.textContent = "Menyinkronkan data...";
+      await Promise.all([loadMasterCsvData(), loadSoCsvData()]);
+      const nowStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      el.syncStatus.textContent = `Update terakhir: ${nowStr}`;
+      el.refreshBtn.disabled = false;
+      el.refreshIcon.classList.remove("animate-spin");
     }
 
-    // Event Listeners Navigasi Modul
-    el.openMasterModuleBtn.addEventListener("click", () => {
-      switchView(state.activeView === "master" ? "so" : "master");
+    // Events
+    el.switchToMasterBtn.addEventListener("click", () => switchView("master"));
+    el.switchToSoBtn.addEventListener("click", () => switchView("so"));
+    el.refreshBtn.addEventListener("click", refreshAll);
+
+    el.saveWebAppBtn.addEventListener("click", () => {
+      state.master.webAppUrl = el.webAppUrlInput.value.trim() || DEFAULT_APPS_SCRIPT_URL;
+      state.master.webAppToken = el.webAppTokenInput.value.trim() || DEFAULT_APPS_SCRIPT_TOKEN;
+      localStorage.setItem("gmb_master_webapp_url", state.master.webAppUrl);
+      localStorage.setItem("gmb_master_webapp_token", state.master.webAppToken);
+      updateWebAppStatusUI();
+      showAlert("URL Web App & Token berhasil disimpan.", "success");
     });
 
-    el.backToSoBtn.addEventListener("click", () => switchView("so"));
-
-    // Event Listeners Dashboard Stok Opname
-    el.refreshBtn.addEventListener("click", () => {
-      loadCsvData();
-      loadMasterCsvData();
-    });
-    el.exportExcelBtn.addEventListener("click", exportToExcel);
-    el.tableExportExcelBtn.addEventListener("click", exportToExcel);
-
-    el.searchInput.addEventListener("input", (e) => {
-      state.filters.search = e.target.value;
-      el.clearSearchBtn.classList.toggle("hidden", !e.target.value);
-      applyFiltersAndRender();
-    });
-
-    el.clearSearchBtn.addEventListener("click", () => {
-      el.searchInput.value = "";
-      state.filters.search = "";
-      el.clearSearchBtn.classList.add("hidden");
-      el.searchInput.focus();
-      applyFiltersAndRender();
-    });
-
-    el.filterRak.addEventListener("change", (e) => {
-      state.filters.rak = e.target.value;
-      applyFiltersAndRender();
-    });
-
-    el.filterPic.addEventListener("change", (e) => {
-      state.filters.pic = e.target.value;
-      applyFiltersAndRender();
-    });
-
-    el.filterCatatan.addEventListener("change", (e) => {
-      state.filters.catatan = e.target.value;
-      applyFiltersAndRender();
-    });
-
-    el.filterDateFrom.addEventListener("change", (e) => {
-      state.filters.dateFrom = e.target.value;
-      applyFiltersAndRender();
-    });
-
-    el.filterDateTo.addEventListener("change", (e) => {
-      state.filters.dateTo = e.target.value;
-      applyFiltersAndRender();
-    });
-
-    el.filterTimeFrom.addEventListener("change", (e) => {
-      state.filters.timeFrom = e.target.value;
-      applyFiltersAndRender();
-    });
-
-    el.filterTimeTo.addEventListener("change", (e) => {
-      state.filters.timeTo = e.target.value;
-      applyFiltersAndRender();
-    });
-
-    el.clearWaktuBtn.addEventListener("click", () => {
-      clearWaktuFilters();
-      applyFiltersAndRender();
-    });
-
-    el.resetFilterBtn.addEventListener("click", () => {
-      state.filters = {
-        search: "",
-        rak: "",
-        pic: "",
-        catatan: "",
-        dateFrom: "",
-        dateTo: "",
-        timeFrom: "",
-        timeTo: ""
-      };
-      el.searchInput.value = "";
-      el.clearSearchBtn.classList.add("hidden");
-      el.filterRak.value = "";
-      el.filterPic.value = "";
-      el.filterCatatan.value = "";
-      clearWaktuFilters();
-      state.sort.key = state.cols.update || null;
-      state.sort.dir = "desc";
-      applyFiltersAndRender();
-    });
-
-    el.chartBarBtn.addEventListener("click", () => {
-      state.chartType = "bar";
-      el.chartBarBtn.className = "px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-900 shadow-xs cursor-pointer";
-      el.chartDoughnutBtn.className = "px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 cursor-pointer";
-      renderCatatanChart(state.filteredRows);
-    });
-
-    el.chartDoughnutBtn.addEventListener("click", () => {
-      state.chartType = "doughnut";
-      el.chartDoughnutBtn.className = "px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-900 shadow-xs cursor-pointer";
-      el.chartBarBtn.className = "px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 cursor-pointer";
-      renderCatatanChart(state.filteredRows);
-    });
-
-    el.pageSizeSelect.addEventListener("change", (e) => {
-      state.pagination.pageSize = parseInt(e.target.value, 10) || 10;
-      state.pagination.page = 1;
-      renderTableBody();
-    });
-
-    el.prevPageBtn.addEventListener("click", () => {
-      if (state.pagination.page > 1) {
-        state.pagination.page -= 1;
-        renderTableBody();
-      }
-    });
-
-    el.nextPageBtn.addEventListener("click", () => {
-      const totalPages = Math.max(1, Math.ceil(state.filteredRows.length / state.pagination.pageSize));
-      if (state.pagination.page < totalPages) {
-        state.pagination.page += 1;
-        renderTableBody();
-      }
-    });
-
-    // Event Listeners Modul Master Produk
+    el.testPingBtn.addEventListener("click", pingWebApp);
     el.downloadMasterTemplateXlsxBtn.addEventListener("click", () => downloadMasterTemplate("xlsx"));
     el.downloadMasterTemplateCsvBtn.addEventListener("click", () => downloadMasterTemplate("csv"));
-    el.copyMasterTsvBtn.addEventListener("click", copyMasterTsvToClipboard);
     el.exportMasterExcelBtn.addEventListener("click", exportMasterExcel);
     el.reloadMasterFromSheetBtn.addEventListener("click", () => {
       el.masterFileInput.value = "";
       loadMasterCsvData();
     });
 
+    el.pushToSheetNowBtn.addEventListener("click", () => {
+      const mode = document.querySelector('input[name="uploadMode"]:checked')?.value || "replace";
+      syncMasterRowsToGoogleSheet(getActiveMasterHeaders(), state.master.rawRows, mode);
+    });
+
     el.masterFileInput.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (file) handleMasterFileUpload(file);
+      const f = e.target.files?.[0];
+      if (f) handleMasterFileUpload(f);
     });
 
-    el.masterDropzone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      el.masterDropzone.classList.add("border-indigo-600", "bg-indigo-100/60");
-    });
-
-    el.masterDropzone.addEventListener("dragleave", () => {
-      el.masterDropzone.classList.remove("border-indigo-600", "bg-indigo-100/60");
-    });
-
+    el.masterDropzone.addEventListener("dragover", (e) => { e.preventDefault(); el.masterDropzone.classList.add("border-indigo-600"); });
+    el.masterDropzone.addEventListener("dragleave", () => el.masterDropzone.classList.remove("border-indigo-600"));
     el.masterDropzone.addEventListener("drop", (e) => {
       e.preventDefault();
-      el.masterDropzone.classList.remove("border-indigo-600", "bg-indigo-100/60");
-      const file = e.dataTransfer?.files?.[0];
-      if (file) handleMasterFileUpload(file);
+      el.masterDropzone.classList.remove("border-indigo-600");
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleMasterFileUpload(f);
     });
 
     el.masterSearchInput.addEventListener("input", (e) => {
@@ -1999,39 +1243,69 @@
       el.clearMasterSearchBtn.classList.toggle("hidden", !e.target.value);
       applyMasterFiltersAndRender();
     });
-
     el.clearMasterSearchBtn.addEventListener("click", () => {
       el.masterSearchInput.value = "";
       state.master.search = "";
       el.clearMasterSearchBtn.classList.add("hidden");
-      el.masterSearchInput.focus();
       applyMasterFiltersAndRender();
     });
-
     el.masterPageSizeSelect.addEventListener("change", (e) => {
       state.master.pageSize = parseInt(e.target.value, 10) || 10;
       state.master.page = 1;
       renderMasterTableBody();
     });
-
-    el.masterPrevPageBtn.addEventListener("click", () => {
-      if (state.master.page > 1) {
-        state.master.page -= 1;
-        renderMasterTableBody();
-      }
-    });
-
+    el.masterPrevPageBtn.addEventListener("click", () => { if (state.master.page > 1) { state.master.page--; renderMasterTableBody(); } });
     el.masterNextPageBtn.addEventListener("click", () => {
-      const totalPages = Math.max(1, Math.ceil(state.master.filteredRows.length / state.master.pageSize));
-      if (state.master.page < totalPages) {
-        state.master.page += 1;
-        renderMasterTableBody();
-      }
+      const tp = Math.max(1, Math.ceil(state.master.filteredRows.length / state.master.pageSize));
+      if (state.master.page < tp) { state.master.page++; renderMasterTableBody(); }
     });
 
-    // Jalankan pertama kali
-    loadCsvData();
-    loadMasterCsvData();
+    // SO events
+    [el.searchInput, el.filterRak, el.filterPic, el.filterCatatan, el.filterDateFrom, el.filterDateTo, el.filterTimeFrom, el.filterTimeTo].forEach((ctrl) => {
+      ctrl.addEventListener(ctrl.tagName === "INPUT" && ctrl.type === "text" ? "input" : "change", () => {
+        state.filters.search = el.searchInput.value;
+        state.filters.rak = el.filterRak.value;
+        state.filters.pic = el.filterPic.value;
+        state.filters.catatan = el.filterCatatan.value;
+        state.filters.dateFrom = el.filterDateFrom.value;
+        state.filters.dateTo = el.filterDateTo.value;
+        state.filters.timeFrom = el.filterTimeFrom.value;
+        state.filters.timeTo = el.filterTimeTo.value;
+        el.clearSearchBtn.classList.toggle("hidden", !el.searchInput.value);
+        applyFiltersAndRender();
+      });
+    });
+    el.clearSearchBtn.addEventListener("click", () => {
+      el.searchInput.value = "";
+      state.filters.search = "";
+      el.clearSearchBtn.classList.add("hidden");
+      applyFiltersAndRender();
+    });
+    el.resetFilterBtn.addEventListener("click", () => {
+      state.filters = { search: "", rak: "", pic: "", catatan: "", dateFrom: "", dateTo: "", timeFrom: "", timeTo: "" };
+      [el.searchInput, el.filterRak, el.filterPic, el.filterCatatan, el.filterDateFrom, el.filterDateTo, el.filterTimeFrom, el.filterTimeTo].forEach((c) => { c.value = ""; });
+      el.clearSearchBtn.classList.add("hidden");
+      applyFiltersAndRender();
+    });
+    el.chartBarBtn.addEventListener("click", () => { state.chartType = "bar"; renderChart(state.filteredRows); });
+    el.chartDoughnutBtn.addEventListener("click", () => { state.chartType = "doughnut"; renderChart(state.filteredRows); });
+    el.pageSizeSelect.addEventListener("change", (e) => { state.pagination.pageSize = parseInt(e.target.value, 10) || 10; state.pagination.page = 1; renderSoTable(); });
+    el.prevPageBtn.addEventListener("click", () => { if (state.pagination.page > 1) { state.pagination.page--; renderSoTable(); } });
+    el.nextPageBtn.addEventListener("click", () => {
+      const tp = Math.max(1, Math.ceil(state.filteredRows.length / state.pagination.pageSize));
+      if (state.pagination.page < tp) { state.pagination.page++; renderSoTable(); }
+    });
+    el.tableExportExcelBtn.addEventListener("click", () => {
+      const ws = XLSX.utils.json_to_sheet(state.filteredRows.map((r) => {
+        const o = {}; state.headers.forEach((h) => { o[h] = r[h] ?? ""; }); return o;
+      }), { header: state.headers });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Hasil Stok Opname");
+      XLSX.writeFile(wb, "Hasil_Stok_Opname.xlsx");
+    });
+
+    updateWebAppStatusUI();
+    refreshAll();
   </script>
 </body>
 </html>
