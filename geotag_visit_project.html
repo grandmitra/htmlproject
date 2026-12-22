@@ -92,7 +92,7 @@
         </div>
       </div>
 
-      <!-- SEARCH BAR + PAGING BY -->
+      <!-- SEARCH + FILTER STATUS + PAGING BY -->
       <div class="p-3 border-b border-slate-200 bg-white space-y-2.5">
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
@@ -112,10 +112,21 @@
           </button>
         </div>
 
-        <div class="flex items-center justify-between text-xs text-slate-600">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div class="flex items-center gap-1.5">
+            <label for="status-filter" class="text-slate-600 font-medium shrink-0">Status:</label>
+            <select
+              id="status-filter"
+              onchange="applyFilter()"
+              class="w-full border border-slate-300 rounded-md px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="__ALL__">Semua Status</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between sm:justify-end gap-1.5 text-slate-600">
             <span>Tampilkan:</span>
-            <select id="page-size" onchange="changePageSize()" class="border border-slate-300 rounded-md px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+            <select id="page-size" onchange="changePageSize()" class="border border-slate-300 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
               <option value="10" selected>10</option>
               <option value="25">25</option>
               <option value="50">50</option>
@@ -123,7 +134,11 @@
             </select>
             <span>baris</span>
           </div>
-          <span class="text-[11px] text-slate-400" id="coord-info">Lat/Lng: mendeteksi...</span>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400" id="coord-info">Lat/Lng: mendeteksi...</span>
+          <span class="text-slate-400" id="status-col-info">Kolom Status: mendeteksi...</span>
         </div>
       </div>
 
@@ -182,10 +197,8 @@
           </button>
         </div>
 
-        <!-- AREA PREVIEW GAMBAR -->
         <div id="detail-gallery" class="hidden px-3.5 pt-3 pb-1 bg-slate-50 border-b border-slate-100 shrink-0"></div>
 
-        <!-- RINCIAN KOLOM -->
         <div class="p-3.5 overflow-y-auto space-y-2.5 text-xs flex-1" id="detail-content"></div>
 
         <div class="p-3 border-t border-slate-100 bg-slate-50 flex items-center gap-2 shrink-0">
@@ -219,6 +232,7 @@
     let headers = [];
     let latKey = null;
     let lngKey = null;
+    let statusKey = null;
     let currentPage = 1;
     let pageSize = 10;
     let searchTimeout = null;
@@ -252,11 +266,15 @@
       }
     }
 
-    function detectCoordKeys(cols) {
+    function detectColumns(cols) {
       latKey = cols.find(k => /^(lat|latt|latit|lattit|latitude|lattitude|lintang)/i.test(k.trim())) || null;
       lngKey = cols.find(k => /^(lng|lon|long|longit|longitude|bujur)/i.test(k.trim())) || null;
       if (!latKey) latKey = cols.find(k => /lat/i.test(k)) || null;
       if (!lngKey) lngKey = cols.find(k => /(lng|long|lon)/i.test(k)) || null;
+
+      statusKey = cols.find(k => /^(status|state|kondisi|approval|verifikasi|progress)$/i.test(k.trim()))
+        || cols.find(k => /status/i.test(k))
+        || null;
 
       const infoEl = document.getElementById('coord-info');
       if (latKey && lngKey) {
@@ -266,6 +284,42 @@
         infoEl.textContent = 'Kolom Lat/Lng tidak ditemukan';
         infoEl.className = 'text-[11px] text-red-500 font-medium';
       }
+
+      const statusInfoEl = document.getElementById('status-col-info');
+      if (statusKey) {
+        statusInfoEl.textContent = `Kolom Status: ${statusKey}`;
+        statusInfoEl.className = 'text-[11px] text-blue-600 font-medium';
+      } else {
+        statusInfoEl.textContent = 'Kolom Status tidak ada';
+        statusInfoEl.className = 'text-[11px] text-slate-400';
+      }
+    }
+
+    function populateStatusFilter() {
+      const select = document.getElementById('status-filter');
+      const prevValue = select.value;
+
+      if (!statusKey) {
+        select.innerHTML = `<option value="__ALL__">Semua Status</option>`;
+        select.disabled = true;
+        return;
+      }
+
+      select.disabled = false;
+      const values = Array.from(new Set(
+        allData
+          .map(d => String(d._raw[statusKey] ?? '').trim())
+          .filter(v => v !== '')
+      )).sort((a, b) => a.localeCompare(b, 'id'));
+
+      select.innerHTML = `
+        <option value="__ALL__">Semua Status</option>
+        ${values.map(v => `<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('')}
+      `;
+
+      if (prevValue && (prevValue === '__ALL__' || values.includes(prevValue))) {
+        select.value = prevValue;
+      }
     }
 
     function parseCoord(val) {
@@ -273,7 +327,6 @@
       return parseFloat(String(val).trim().replace(',', '.'));
     }
 
-    // Ekstrak ID Google Drive jika ada
     function extractDriveId(url) {
       if (!url) return null;
       const m1 = url.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
@@ -283,20 +336,14 @@
       return null;
     }
 
-    // Ubah link gambar / Drive menjadi URL preview yang bisa ditampilkan di <img>
     function resolveImageUrls(header, rawVal) {
       if (!rawVal) return [];
-      const parts = String(rawVal)
-        .split(/[\n,;]+/)
-        .map(s => s.trim())
-        .filter(Boolean);
-
+      const parts = String(rawVal).split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
       const results = [];
       const isImageHeader = /(foto|gambar|image|img|photo|bukti|lampiran|pict|thumbnail|preview)/i.test(header);
 
       for (const u of parts) {
         if (!/^https?:\/\//i.test(u)) continue;
-
         const driveId = extractDriveId(u);
         if (driveId) {
           results.push({
@@ -307,17 +354,10 @@
           });
           continue;
         }
-
         const isImgExt = /\.(jpe?g|png|gif|webp|bmp|avif)(\?.*)?$/i.test(u) ||
                          /(googleusercontent\.com|ibb\.co|imgur\.com|cloudinary\.com|supabase\.co\/storage)/i.test(u);
-
         if (isImgExt || isImageHeader) {
-          results.push({
-            label: header,
-            previewUrl: u,
-            fallbackUrl: u,
-            originalUrl: u
-          });
+          results.push({ label: header, previewUrl: u, fallbackUrl: u, originalUrl: u });
         }
       }
       return results;
@@ -337,7 +377,7 @@
           const rows = results.data || [];
           headers = results.meta.fields || (rows[0] ? Object.keys(rows[0]) : []);
 
-          detectCoordKeys(headers);
+          detectColumns(headers);
 
           allData = rows.map((row, idx) => {
             const lat = latKey ? parseCoord(row[latKey]) : NaN;
@@ -345,9 +385,7 @@
             const isValidCoord = !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
             const images = [];
-            headers.forEach(h => {
-              images.push(...resolveImageUrls(h, row[h]));
-            });
+            headers.forEach(h => images.push(...resolveImageUrls(h, row[h])));
 
             return {
               _id: idx + 1,
@@ -358,6 +396,8 @@
               _images: images
             };
           }).reverse();
+
+          populateStatusFilter();
 
           const validCount = allData.filter(d => d._valid).length;
           document.getElementById('score-total').textContent = allData.length.toLocaleString('id-ID');
@@ -385,11 +425,19 @@
 
     function applyFilter() {
       const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const selectedStatus = document.getElementById('status-filter').value;
       document.getElementById('clear-search').classList.toggle('hidden', q === '');
 
-      filteredData = !q
-        ? [...allData]
-        : allData.filter(item => Object.values(item._raw).some(val => String(val || '').toLowerCase().includes(q)));
+      filteredData = allData.filter(item => {
+        if (statusKey && selectedStatus !== '__ALL__') {
+          const rowStatus = String(item._raw[statusKey] ?? '').trim();
+          if (rowStatus !== selectedStatus) return false;
+        }
+        if (q) {
+          return Object.values(item._raw).some(val => String(val || '').toLowerCase().includes(q));
+        }
+        return true;
+      });
 
       document.getElementById('score-filtered').textContent = filteredData.length.toLocaleString('id-ID');
       currentPage = 1;
@@ -524,12 +572,11 @@
       const firstTextCol = headers.find(h => h !== latKey && h !== lngKey && item._raw[h] && !/^https?:\/\//i.test(item._raw[h]));
       titleEl.textContent = firstTextCol ? item._raw[firstTextCol] : `Baris #${item._id}`;
 
-      // Render Preview Gambar
       if (item._images && item._images.length > 0) {
         galleryEl.classList.remove('hidden');
         galleryEl.innerHTML = `
           <div class="flex gap-2 overflow-x-auto pb-1.5">
-            ${item._images.map((img, i) => `
+            ${item._images.map(img => `
               <div class="relative shrink-0 w-36 h-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 group">
                 <img
                   src="${escapeAttr(img.previewUrl)}"
