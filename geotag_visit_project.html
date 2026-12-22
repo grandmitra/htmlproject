@@ -11,10 +11,18 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <!-- Leaflet CSS (Peta) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet.markercluster CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
   <!-- PapaParse (Parser CSV) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet.markercluster JS -->
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
   <style>
     html, body {
@@ -42,13 +50,75 @@
     .leaflet-popup-content-wrapper {
       display: none;
     }
+    /* Custom MarkerCluster styling */
+    .marker-cluster-custom {
+      background: transparent;
+    }
+    .marker-cluster-bubble {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      border-radius: 999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+      transition: transform 0.15s ease;
+    }
+    .marker-cluster-bubble:hover {
+      transform: scale(1.06);
+    }
+    /* Heartbeat Marker Effect */
+    .heartbeat-icon-wrap {
+      background: transparent;
+      border: none;
+    }
+    .heartbeat-pin {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .heartbeat-ring {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 3px solid var(--hb-color, #2563eb);
+      animation: heartbeat-pulse 1.25s ease-out infinite;
+      pointer-events: none;
+    }
+    .heartbeat-core {
+      position: relative;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: var(--hb-color, #2563eb);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+      animation: heartbeat-beat 1.25s ease-in-out infinite;
+    }
+    @keyframes heartbeat-pulse {
+      0% { transform: scale(0.75); opacity: 0.95; }
+      70% { transform: scale(2.25); opacity: 0; }
+      100% { transform: scale(2.25); opacity: 0; }
+    }
+    @keyframes heartbeat-beat {
+      0%, 100% { transform: scale(1); }
+      18% { transform: scale(1.32); }
+      34% { transform: scale(0.95); }
+      52% { transform: scale(1.22); }
+    }
   </style>
 </head>
-<body class="flex flex-col h-dvh overflow-hidden text-slate-800">
+<body class="flex flex-col h-screen overflow-hidden text-slate-800">
 
   <!-- HEADER ALA MY MAPS -->
-  <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between shadow-sm z-30 shrink-0">
-    <div class="flex items-center gap-2.5 min-w-0">
+  <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shadow-sm z-30">
+    <div class="flex items-center gap-3 min-w-0">
       <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
         <i class="fa-solid fa-map-location-dot text-lg"></i>
       </div>
@@ -58,49 +128,106 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-      <button onclick="reloadData()" class="px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5">
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="clearCacheAndReload()" title="Hapus cache & ambil ulang CSV" class="hidden md:inline-flex px-2.5 py-1.5 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg transition items-center gap-1.5">
+        <i class="fa-solid fa-database"></i>
+        <span>Reset Cache</span>
+      </button>
+      <button onclick="toggleCharts()" class="px-3 py-1.5 text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg transition flex items-center gap-1.5">
+        <i class="fa-solid fa-chart-column"></i>
+        <span class="hidden sm:inline">Grafik</span>
+      </button>
+      <button onclick="reloadData(true)" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5">
         <i class="fa-solid fa-rotate-right" id="refresh-icon"></i>
         <span class="hidden sm:inline">Refresh</span>
       </button>
-      <button onclick="toggleSidebar()" class="lg:hidden px-2.5 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition flex items-center gap-1.5">
+      <button onclick="toggleSidebar()" class="lg:hidden px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition flex items-center gap-1.5">
         <i class="fa-solid fa-layer-group"></i>
-        <span id="toggle-label">Split</span>
+        <span id="toggle-label">Data</span>
       </button>
     </div>
   </header>
 
-  <!-- MAIN WORKSPACE (PROPORSIONAL DI MOBILE & DESKTOP) -->
-  <div class="flex-1 min-h-0 flex flex-col lg:flex-row relative overflow-hidden">
-
-    <!-- PANEL DATA / SIDEBAR -->
-    <aside id="sidebar" class="w-full lg:w-[460px] xl:w-[520px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col min-h-0 h-[54%] lg:h-full z-20 shadow-md lg:shadow-none transition-all duration-300 shrink-0">
-
-      <!-- DASHBOARD SCORECARD -->
-      <div class="p-2.5 sm:p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-3 gap-2 shrink-0">
-        <div class="bg-white p-2 sm:p-2.5 rounded-xl border border-slate-200 shadow-sm">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Total Data</div>
-          <div class="text-base sm:text-xl font-bold text-slate-800 mt-0.5" id="score-total">0</div>
+  <!-- PANEL GRAFIK (COLLAPSIBLE) -->
+  <section id="charts-panel" class="hidden bg-slate-50 border-b border-slate-200 px-3 sm:px-4 py-3 z-20 max-h-[48vh] overflow-y-auto shadow-inner">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- GRAFIK TREN TIMESTAMP (BAR / LINE) -->
+      <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Tren Input (Timestamp)</h2>
+            <p class="text-[10px] text-slate-400" id="ts-col-info">Klik bar/titik untuk memfilter pin</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-medium overflow-x-auto max-w-full">
+              <button onclick="setTimeGroup('daily')" id="tg-daily" class="px-2 py-1 rounded-md bg-white shadow-sm text-blue-600 shrink-0">Daily</button>
+              <button onclick="setTimeGroup('weekly')" id="tg-weekly" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 shrink-0">Weekly</button>
+              <button onclick="setTimeGroup('monthly')" id="tg-monthly" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 shrink-0">Monthly</button>
+              <button onclick="setTimeGroup('quarterly')" id="tg-quarterly" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 shrink-0">Quarterly</button>
+              <button onclick="setTimeGroup('semester')" id="tg-semester" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 shrink-0">Semester</button>
+              <button onclick="setTimeGroup('yearly')" id="tg-yearly" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 shrink-0">Yearly</button>
+            </div>
+            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-medium">
+              <button onclick="setTimeChartType('bar')" id="tc-bar" class="px-2 py-1 rounded-md bg-white shadow-sm text-blue-600" title="Bar Chart"><i class="fa-solid fa-chart-column"></i></button>
+              <button onclick="setTimeChartType('line')" id="tc-line" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900" title="Line Chart"><i class="fa-solid fa-chart-line"></i></button>
+            </div>
+          </div>
         </div>
-        <div class="bg-white p-2 sm:p-2.5 rounded-xl border border-slate-200 shadow-sm">
-          <div class="text-[10px] uppercase tracking-wider text-emerald-600 font-semibold">Titik Peta</div>
-          <div class="text-base sm:text-xl font-bold text-emerald-600 mt-0.5" id="score-valid">0</div>
-        </div>
-        <div class="bg-white p-2 sm:p-2.5 rounded-xl border border-slate-200 shadow-sm">
-          <div class="text-[10px] uppercase tracking-wider text-blue-600 font-semibold">Terfilter</div>
-          <div class="text-base sm:text-xl font-bold text-blue-600 mt-0.5" id="score-filtered">0</div>
+        <div class="relative h-44 sm:h-48 w-full">
+          <canvas id="timeChart"></canvas>
         </div>
       </div>
 
-      <!-- SEARCH + FILTER STATUS + PAGING + VIEW TOGGLE -->
-      <div class="p-2.5 sm:p-3 border-b border-slate-200 bg-white space-y-2 shrink-0">
+      <!-- GRAFIK STATUS (DOUGHNUT / PIE) -->
+      <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div>
+            <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Distribusi Status</h2>
+            <p class="text-[10px] text-slate-400">Klik segmen untuk filter pin peta</p>
+          </div>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-medium">
+            <button onclick="setStatusChartType('doughnut')" id="sc-doughnut" class="px-2 py-1 rounded-md bg-white shadow-sm text-blue-600">Doughnut</button>
+            <button onclick="setStatusChartType('pie')" id="sc-pie" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900">Pie</button>
+          </div>
+        </div>
+        <div class="relative h-44 sm:h-48 w-full flex items-center justify-center">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+
+    <!-- SIDEBAR KIRI -->
+    <aside id="sidebar" class="w-full lg:w-[460px] xl:w-[520px] bg-white border-r border-slate-200 flex flex-col h-[58%] lg:h-full z-20 shadow-lg lg:shadow-none transition-all duration-300">
+
+      <!-- DASHBOARD SCORECARD -->
+      <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-3 gap-2">
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Total Data</div>
+          <div class="text-lg sm:text-xl font-bold text-slate-800 mt-0.5" id="score-total">0</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-600 font-semibold">Titik Peta</div>
+          <div class="text-lg sm:text-xl font-bold text-emerald-600 mt-0.5" id="score-valid">0</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[10px] uppercase tracking-wider text-blue-600 font-semibold">Terfilter</div>
+          <div class="text-lg sm:text-xl font-bold text-blue-600 mt-0.5" id="score-filtered">0</div>
+        </div>
+      </div>
+
+      <!-- SEARCH + FILTER STATUS + RENTANG TANGGAL + PAGING BY -->
+      <div class="p-3 border-b border-slate-200 bg-white space-y-2.5">
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
           <input
             type="text"
             id="search-input"
             placeholder="Cari data apa saja..."
-            class="w-full pl-9 pr-9 py-1.5 sm:py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+            class="w-full pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
           />
           <button
             id="clear-search"
@@ -112,8 +239,8 @@
           </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <div class="flex items-center gap-1.5 flex-1 min-w-[140px]">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div class="flex items-center gap-1.5">
             <label for="status-filter" class="text-slate-600 font-medium shrink-0">Status:</label>
             <select
               id="status-filter"
@@ -124,69 +251,59 @@
             </select>
           </div>
 
-          <div class="flex items-center gap-1 text-slate-600">
+          <div class="flex items-center justify-between sm:justify-end gap-1.5 text-slate-600">
+            <span>Tampilkan:</span>
             <select id="page-size" onchange="changePageSize()" class="border border-slate-300 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
               <option value="10" selected>10</option>
               <option value="25">25</option>
               <option value="50">50</option>
               <option value="100">100</option>
             </select>
+            <span>baris</span>
           </div>
+        </div>
 
-          <!-- TOGGLE CARD / TABLE VIEW -->
-          <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-slate-50 shrink-0" role="group" aria-label="Mode tampilan data">
-            <button
-              type="button"
-              id="btn-view-card"
-              onclick="setViewMode('card')"
-              class="px-2.5 py-1.5 font-medium flex items-center gap-1 transition"
-              title="Card View"
-            >
-              <i class="fa-solid fa-grip"></i>
-              <span class="hidden sm:inline">Card</span>
-            </button>
-            <button
-              type="button"
-              id="btn-view-table"
-              onclick="setViewMode('table')"
-              class="px-2.5 py-1.5 font-medium flex items-center gap-1 transition border-l border-slate-300"
-              title="Table View"
-            >
-              <i class="fa-solid fa-table-list"></i>
-              <span class="hidden sm:inline">Table</span>
+        <!-- FILTER RENTANG TANGGAL TIMESTAMP -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center text-xs bg-slate-50 p-2 rounded-lg border border-slate-200">
+          <div class="sm:col-span-5 flex items-center gap-1">
+            <label for="date-from" class="text-[11px] text-slate-500 shrink-0">Dari:</label>
+            <input type="date" id="date-from" onchange="applyFilter()" class="w-full border border-slate-300 rounded px-1.5 py-1 bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-blue-500" />
+          </div>
+          <div class="sm:col-span-5 flex items-center gap-1">
+            <label for="date-to" class="text-[11px] text-slate-500 shrink-0">Sampai:</label>
+            <input type="date" id="date-to" onchange="applyFilter()" class="w-full border border-slate-300 rounded px-1.5 py-1 bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-blue-500" />
+          </div>
+          <div class="sm:col-span-2 flex justify-end">
+            <button onclick="clearDateRange()" title="Reset rentang tanggal" class="w-full sm:w-auto px-2 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 text-[11px] text-slate-600">
+              Reset
             </button>
           </div>
         </div>
 
-        <div class="flex items-center justify-between text-[11px] gap-2">
-          <span class="text-slate-400 truncate" id="coord-info">Lat/Lng: mendeteksi...</span>
-          <span class="text-slate-400 truncate" id="status-col-info">Kolom Status: mendeteksi...</span>
+        <!-- ACTIVE CROSS-FILTER CHIPS (DARI GRAFIK) -->
+        <div id="active-filters-bar" class="hidden flex-wrap items-center gap-1.5 text-[11px]"></div>
+
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400" id="coord-info">Lat/Lng: mendeteksi...</span>
+          <span class="text-slate-400" id="status-col-info">Kolom Status: mendeteksi...</span>
         </div>
       </div>
 
-      <!-- KONTEN DATA: TABLE VIEW & CARD VIEW -->
-      <div class="flex-1 min-h-0 overflow-auto bg-slate-50/70" id="data-scroll-container">
-        <!-- TABLE VIEW -->
-        <div id="table-view-wrapper" class="hidden bg-white min-h-full">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="sticky top-0 bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 z-10" id="table-head">
-            </thead>
-            <tbody id="table-body" class="divide-y divide-slate-100">
-              <tr>
-                <td class="p-6 text-center text-slate-400">Sedang memuat data...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- CARD VIEW -->
-        <div id="card-view-wrapper" class="p-2.5 sm:p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
-          <div class="p-6 text-center text-slate-400 text-xs">Sedang memuat data...</div>
-        </div>
+      <!-- TABEL DATA -->
+      <div class="flex-1 overflow-auto bg-white">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 z-10" id="table-head">
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100">
+            <tr>
+              <td class="p-6 text-center text-slate-400">Sedang memuat data...</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <!-- PAGINATION FOOTER -->
-      <div class="p-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs shrink-0">
+      <div class="p-2.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
         <span class="text-slate-500 text-[11px]" id="page-info">0 - 0 dari 0</span>
         <div class="flex items-center gap-1">
           <button onclick="prevPage()" id="btn-prev" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -200,35 +317,47 @@
       </div>
     </aside>
 
-    <!-- AREA PETA -->
-    <main id="map-panel" class="flex-1 min-h-0 relative h-[46%] lg:h-full">
+    <!-- AREA PETA KANAN -->
+    <main class="flex-1 relative h-[42%] lg:h-full">
       <div id="map"></div>
 
-      <!-- FLOATING SWITCH LAYER -->
-      <div class="absolute top-3 right-3 z-[500] flex bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden text-xs">
-        <button onclick="setBaseMap('street')" id="btn-street" class="px-3 py-1.5 font-medium bg-blue-600 text-white">Peta</button>
-        <button onclick="setBaseMap('satellite')" id="btn-sat" class="px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">Satelit</button>
+      <!-- FLOATING SWITCH LAYER & CLUSTER -->
+      <div class="absolute top-3 right-3 z-[500] flex flex-col items-end gap-2">
+        <div class="flex bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden text-xs">
+          <button onclick="setBaseMap('street')" id="btn-street" class="px-3 py-1.5 font-medium bg-blue-600 text-white">Peta</button>
+          <button onclick="setBaseMap('satellite')" id="btn-sat" class="px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">Satelit</button>
+        </div>
+
+        <button onclick="toggleCluster()" id="btn-cluster" class="px-3 py-1.5 rounded-lg shadow-md border border-slate-200 bg-emerald-600 text-white text-xs font-medium flex items-center gap-1.5 hover:bg-emerald-700 transition">
+          <i class="fa-solid fa-layer-group"></i>
+          <span>Cluster: ON</span>
+        </button>
+
+        <!-- LEGENDA WARNA STATUS (KLIK UNTUK FILTER) -->
+        <div id="map-legend" class="hidden bg-white/95 backdrop-blur rounded-lg shadow-md border border-slate-200 p-2.5 text-[11px] w-[185px] max-h-[210px] overflow-y-auto">
+          <div class="font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1.5">Legenda Status</div>
+          <div id="legend-items" class="space-y-1"></div>
+        </div>
       </div>
 
       <!-- FLOATING BUTTON FIT BOUNDS -->
-      <button onclick="fitAllMarkers()" title="Tampilkan semua titik" class="absolute bottom-4 right-3 z-[500] w-9 h-9 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center">
+      <button onclick="fitAllMarkers()" title="Tampilkan semua titik" class="absolute bottom-5 right-3 z-[500] w-9 h-9 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center">
         <i class="fa-solid fa-crosshairs"></i>
       </button>
 
       <!-- FLOATING FORM DETAIL + PREVIEW GAMBAR -->
-      <div id="detail-card" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[370px] max-h-[84%] bg-white rounded-xl shadow-2xl border border-slate-200 z-[600] flex flex-col overflow-hidden">
-        <div class="bg-blue-600 text-white px-4 py-2.5 flex items-center justify-between shrink-0">
+      <div id="detail-card" class="hidden absolute bottom-4 left-3 right-3 sm:right-auto sm:w-[370px] max-h-[82%] bg-white rounded-xl shadow-2xl border border-slate-200 z-[600] flex flex-col overflow-hidden">
+        <div class="bg-blue-600 text-white px-4 py-3 flex items-center justify-between shrink-0" id="detail-header">
           <div class="min-w-0 pr-2">
-            <div class="text-[10px] uppercase tracking-wider text-blue-100 font-semibold">Detail Lokasi Geotag</div>
+            <div class="text-[10px] uppercase tracking-wider text-white/80 font-semibold" id="detail-badge">Detail Lokasi Geotag</div>
             <h2 class="font-bold text-sm truncate" id="detail-title">Detail Titik</h2>
           </div>
-          <button onclick="closeDetail()" class="w-7 h-7 rounded-full hover:bg-blue-500 flex items-center justify-center transition shrink-0">
+          <button onclick="closeDetail()" class="w-7 h-7 rounded-full hover:bg-black/15 flex items-center justify-center transition shrink-0">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
 
         <div id="detail-gallery" class="hidden px-3.5 pt-3 pb-1 bg-slate-50 border-b border-slate-100 shrink-0"></div>
-
         <div class="p-3.5 overflow-y-auto space-y-2.5 text-xs flex-1" id="detail-content"></div>
 
         <div class="p-3 border-t border-slate-100 bg-slate-50 flex items-center gap-2 shrink-0">
@@ -257,10 +386,14 @@
     const RAW_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-.1vSyM_buIIFMNCREUBjP3XdOVZnf7tWY0KuX442_i9wOaw1aiEhXrVfba1TxCC9cw9Q6VpdyniaZ4gUt/pub?gid=801020626&single=true&output=csv";
     const CSV_URL = RAW_CSV_URL.replace("2PACX-.", "2PACX-");
 
-    const MOBILE_BREAKPOINT = 1024;
-    let isMobileViewport = window.innerWidth < MOBILE_BREAKPOINT;
-    let viewMode = isMobileViewport ? 'card' : 'table';
-    let userOverrodeViewMode = false;
+    const CACHE_KEY = "mymaps_geotag_csv_cache_" + btoa(CSV_URL).slice(0, 32);
+    const CACHE_TTL_MS = 15 * 60 * 1000;
+
+    const STATUS_PALETTE = [
+      '#2563eb', '#16a34a', '#dc2626', '#f59e0b', '#7c3aed',
+      '#0891b2', '#db2777', '#65a30d', '#ea580c', '#4f46e5',
+      '#0d9488', '#e11d48', '#475569'
+    ];
 
     let allData = [];
     let filteredData = [];
@@ -268,10 +401,23 @@
     let latKey = null;
     let lngKey = null;
     let statusKey = null;
+    let timestampKey = null;
+    let statusColorMap = new Map();
     let currentPage = 1;
     let pageSize = 10;
     let searchTimeout = null;
-    let selectedId = null;
+    let clusterEnabled = true;
+
+    // Cross-filter dari grafik
+    let chartBucketFilter = null; // { mode, key, startMs, endMs }
+    let selectedRowId = null;
+    let heartbeatMarker = null;
+
+    let timeChartInstance = null;
+    let statusChartInstance = null;
+    let currentTimeGroup = 'daily';      // daily | weekly | monthly | quarterly | semester | yearly
+    let currentTimeChartType = 'bar';    // bar | line
+    let currentStatusChartType = 'doughnut'; // doughnut | pie
 
     const map = L.map('map', { zoomControl: true }).setView([-6.2, 106.8], 10);
 
@@ -285,45 +431,52 @@
       maxZoom: 19
     });
 
-    const markersLayer = L.layerGroup().addTo(map);
+    const clusterGroup = L.markerClusterGroup({
+      chunkedLoading: true,
+      maxClusterRadius: 52,
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false,
+      iconCreateFunction: function(cluster) {
+        const children = cluster.getAllChildMarkers();
+        const count = cluster.getChildCount();
+        const colorCounts = new Map();
+        children.forEach(m => {
+          const c = m.options.statusColor || '#2563eb';
+          colorCounts.set(c, (colorCounts.get(c) || 0) + 1);
+        });
+        let dominantColor = '#2563eb';
+        let maxC = -1;
+        colorCounts.forEach((v, k) => { if (v > maxC) { maxC = v; dominantColor = k; } });
+        const size = count < 10 ? 36 : count < 50 ? 44 : 52;
+        return L.divIcon({
+          html: `<div class="marker-cluster-bubble" style="width:${size}px;height:${size}px;background:${dominantColor}">${count}</div>`,
+          className: 'marker-cluster-custom',
+          iconSize: L.point(size, size)
+        });
+      }
+    });
+
+    const plainLayer = L.layerGroup();
+    clusterGroup.addTo(map);
     const markerMap = new Map();
 
-    function syncViewButtons() {
-      const cardBtn = document.getElementById('btn-view-card');
-      const tableBtn = document.getElementById('btn-view-table');
-      const cardWrap = document.getElementById('card-view-wrapper');
-      const tableWrap = document.getElementById('table-view-wrapper');
-
-      if (viewMode === 'card') {
-        cardBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition bg-blue-600 text-white';
-        tableBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition border-l border-slate-300 text-slate-700 hover:bg-slate-100';
-        cardWrap.classList.remove('hidden');
-        tableWrap.classList.add('hidden');
+    function toggleCluster() {
+      clusterEnabled = !clusterEnabled;
+      const btn = document.getElementById('btn-cluster');
+      if (clusterEnabled) {
+        map.removeLayer(plainLayer);
+        clusterGroup.addTo(map);
+        btn.className = 'px-3 py-1.5 rounded-lg shadow-md border border-slate-200 bg-emerald-600 text-white text-xs font-medium flex items-center gap-1.5 hover:bg-emerald-700 transition';
+        btn.innerHTML = `<i class="fa-solid fa-layer-group"></i><span>Cluster: ON</span>`;
       } else {
-        tableBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition border-l border-slate-300 bg-blue-600 text-white';
-        cardBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition text-slate-700 hover:bg-slate-100';
-        tableWrap.classList.remove('hidden');
-        cardWrap.classList.add('hidden');
+        map.removeLayer(clusterGroup);
+        plainLayer.addTo(map);
+        btn.className = 'px-3 py-1.5 rounded-lg shadow-md border border-slate-200 bg-white text-slate-700 text-xs font-medium flex items-center gap-1.5 hover:bg-slate-100 transition';
+        btn.innerHTML = `<i class="fa-solid fa-location-dot"></i><span>Cluster: OFF</span>`;
       }
+      renderMarkers();
+      if (selectedRowId) triggerHeartbeat(selectedRowId, false);
     }
-
-    function setViewMode(mode, isAuto = false) {
-      viewMode = mode === 'table' ? 'table' : 'card';
-      if (!isAuto) userOverrodeViewMode = true;
-      syncViewButtons();
-      renderDataView();
-    }
-
-    window.addEventListener('resize', () => {
-      const nowMobile = window.innerWidth < MOBILE_BREAKPOINT;
-      if (nowMobile !== isMobileViewport) {
-        isMobileViewport = nowMobile;
-        if (nowMobile && !userOverrodeViewMode) {
-          setViewMode('card', true);
-        }
-      }
-      map.invalidateSize();
-    });
 
     function setBaseMap(type) {
       if (type === 'street') {
@@ -339,60 +492,96 @@
       }
     }
 
-    function detectColumns(cols) {
-      latKey = cols.find(k => /^(lat|latt|latit|lattit|latitude|lattitude|lintang)/i.test(k.trim())) || null;
-      lngKey = cols.find(k => /^(lng|lon|long|longit|longitude|bujur)/i.test(k.trim())) || null;
-      if (!latKey) latKey = cols.find(k => /lat/i.test(k)) || null;
-      if (!lngKey) lngKey = cols.find(k => /(lng|long|lon)/i.test(k)) || null;
+    function readCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && Array.isArray(parsed.rows) ? parsed : null;
+      } catch (e) { return null; }
+    }
 
-      statusKey = cols.find(k => /^(status|state|kondisi|approval|verifikasi|progress)$/i.test(k.trim()))
-        || cols.find(k => /status/i.test(k))
-        || null;
+    function writeCache(rows, fields) {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), fields: fields || [], rows }));
+      } catch (e) {}
+    }
+
+    function clearCacheAndReload() {
+      try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
+      reloadData(true);
+    }
+
+    function formatTimeAgo(ts) {
+      const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (s < 60) return `${s} dtk lalu`;
+      const m = Math.floor(s / 60);
+      if (m < 60) return `${m} mnt lalu`;
+      return `${Math.floor(m / 60)} jam lalu`;
+    }
+
+    function detectColumns(cols) {
+      latKey = cols.find(k => /^(lat|latt|latit|lattit|latitude|lattitude|lintang)/i.test(k.trim())) || cols.find(k => /lat/i.test(k)) || null;
+      lngKey = cols.find(k => /^(lng|lon|long|longit|longitude|bujur)/i.test(k.trim())) || cols.find(k => /(lng|long|lon)/i.test(k)) || null;
+      statusKey = cols.find(k => /^(status|state|kondisi|approval|verifikasi|progress)$/i.test(k.trim())) || cols.find(k => /status/i.test(k)) || null;
+      timestampKey = cols.find(k => /^(timestamp|tanggal|date|waktu|created|tgl|time)$/i.test(k.trim())) || cols.find(k => /(timestamp|tanggal|date|waktu|tgl)/i.test(k)) || null;
 
       const infoEl = document.getElementById('coord-info');
-      if (latKey && lngKey) {
-        infoEl.textContent = `Koordinat: ${latKey} / ${lngKey}`;
-        infoEl.className = 'text-[11px] text-emerald-600 font-medium truncate';
-      } else {
-        infoEl.textContent = 'Kolom Lat/Lng tidak ditemukan';
-        infoEl.className = 'text-[11px] text-red-500 font-medium truncate';
-      }
+      infoEl.textContent = (latKey && lngKey) ? `Koordinat: ${latKey} / ${lngKey}` : 'Kolom Lat/Lng tidak ditemukan';
+      infoEl.className = (latKey && lngKey) ? 'text-[11px] text-emerald-600 font-medium' : 'text-[11px] text-red-500 font-medium';
 
       const statusInfoEl = document.getElementById('status-col-info');
-      if (statusKey) {
-        statusInfoEl.textContent = `Status: ${statusKey}`;
-        statusInfoEl.className = 'text-[11px] text-blue-600 font-medium truncate';
-      } else {
-        statusInfoEl.textContent = 'Status: -';
-        statusInfoEl.className = 'text-[11px] text-slate-400 truncate';
-      }
+      statusInfoEl.textContent = statusKey ? `Kolom Status: ${statusKey}` : 'Kolom Status tidak ada';
+      statusInfoEl.className = statusKey ? 'text-[11px] text-blue-600 font-medium' : 'text-[11px] text-slate-400';
+    }
+
+    function getStatusColor(statusVal) {
+      const key = String(statusVal ?? '').trim() || '(Kosong)';
+      return statusColorMap.get(key) || '#64748b';
+    }
+
+    function buildStatusColorsAndLegend() {
+      statusColorMap.clear();
+      const legendBox = document.getElementById('map-legend');
+      const legendItems = document.getElementById('legend-items');
+      if (!statusKey) { legendBox.classList.add('hidden'); return; }
+
+      const values = Array.from(new Set(
+        allData.map(d => String(d._raw[statusKey] ?? '').trim() || '(Kosong)')
+      )).sort((a, b) => a.localeCompare(b, 'id'));
+
+      values.forEach((val, idx) => statusColorMap.set(val, STATUS_PALETTE[idx % STATUS_PALETTE.length]));
+
+      legendItems.innerHTML = values.map(val => {
+        const color = statusColorMap.get(val);
+        const filterVal = val === '(Kosong)' ? '__EMPTY__' : val;
+        return `
+          <button onclick="quickFilterStatus('${escapeAttr(filterVal)}')" class="w-full flex items-center gap-2 hover:bg-slate-100 rounded px-1 py-0.5 text-left transition">
+            <span class="w-3 h-3 rounded-full shrink-0 border border-white shadow-sm" style="background:${color}"></span>
+            <span class="truncate text-slate-700">${escapeHtml(val)}</span>
+          </button>`;
+      }).join('');
+      legendBox.classList.remove('hidden');
+    }
+
+    function quickFilterStatus(val) {
+      const select = document.getElementById('status-filter');
+      select.value = (select.value === val) ? '__ALL__' : val;
+      applyFilter();
     }
 
     function populateStatusFilter() {
       const select = document.getElementById('status-filter');
       const prevValue = select.value;
-
-      if (!statusKey) {
-        select.innerHTML = `<option value="__ALL__">Semua Status</option>`;
-        select.disabled = true;
-        return;
-      }
-
+      if (!statusKey) { select.innerHTML = `<option value="__ALL__">Semua Status</option>`; select.disabled = true; return; }
       select.disabled = false;
       const values = Array.from(new Set(
-        allData
-          .map(d => String(d._raw[statusKey] ?? '').trim())
-          .filter(v => v !== '')
+        allData.map(d => String(d._raw[statusKey] ?? '').trim()).filter(v => v !== '')
       )).sort((a, b) => a.localeCompare(b, 'id'));
 
-      select.innerHTML = `
-        <option value="__ALL__">Semua Status</option>
-        ${values.map(v => `<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('')}
-      `;
-
-      if (prevValue && (prevValue === '__ALL__' || values.includes(prevValue))) {
-        select.value = prevValue;
-      }
+      select.innerHTML = `<option value="__ALL__">Semua Status</option>` +
+        values.map(v => `<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
+      if (prevValue && (prevValue === '__ALL__' || values.includes(prevValue))) select.value = prevValue;
     }
 
     function parseCoord(val) {
@@ -400,13 +589,28 @@
       return parseFloat(String(val).trim().replace(',', '.'));
     }
 
+    function parseTimestamp(val) {
+      if (!val) return null;
+      const s = String(val).trim();
+      if (!s) return null;
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        const dt = new Date(
+          parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10),
+          parseInt(m[4] || '0', 10), parseInt(m[5] || '0', 10), parseInt(m[6] || '0', 10)
+        );
+        if (!isNaN(dt.getTime())) return dt;
+      }
+      const dt = new Date(s);
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+
     function extractDriveId(url) {
       if (!url) return null;
       const m1 = url.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
       if (m1) return m1[1];
       const m2 = url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
-      if (m2) return m2[1];
-      return null;
+      return m2 ? m2[1] : null;
     }
 
     function resolveImageUrls(header, rawVal) {
@@ -414,7 +618,6 @@
       const parts = String(rawVal).split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
       const results = [];
       const isImageHeader = /(foto|gambar|image|img|photo|bukti|lampiran|pict|thumbnail|preview)/i.test(header);
-
       for (const u of parts) {
         if (!/^https?:\/\//i.test(u)) continue;
         const driveId = extractDriveId(u);
@@ -428,83 +631,144 @@
           continue;
         }
         const isImgExt = /\.(jpe?g|png|gif|webp|bmp|avif)(\?.*)?$/i.test(u) ||
-                         /(googleusercontent\.com|ibb\.co|imgur\.com|cloudinary\.com|supabase\.co\/storage)/i.test(u);
-        if (isImgExt || isImageHeader) {
-          results.push({ label: header, previewUrl: u, fallbackUrl: u, originalUrl: u });
-        }
+          /(googleusercontent\.com|ibb\.co|imgur\.com|cloudinary\.com|supabase\.co\/storage)/i.test(u);
+        if (isImgExt || isImageHeader) results.push({ label: header, previewUrl: u, fallbackUrl: u, originalUrl: u });
       }
       return results;
     }
 
-    function loadCSV() {
+    function hydrateDataset(rows, fields, sourceLabel) {
+      headers = fields && fields.length ? fields : (rows[0] ? Object.keys(rows[0]) : []);
+      detectColumns(headers);
+
+      allData = rows.map((row, idx) => {
+        const lat = latKey ? parseCoord(row[latKey]) : NaN;
+        const lng = lngKey ? parseCoord(row[lngKey]) : NaN;
+        const isValidCoord = !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+        const ts = timestampKey ? parseTimestamp(row[timestampKey]) : null;
+        const images = [];
+        headers.forEach(h => images.push(...resolveImageUrls(h, row[h])));
+        return { _id: idx + 1, _raw: row, _lat: lat, _lng: lng, _valid: isValidCoord, _ts: ts, _images: images };
+      }).reverse();
+
+      buildStatusColorsAndLegend();
+      populateStatusFilter();
+
+      const validCount = allData.filter(d => d._valid).length;
+      document.getElementById('score-total').textContent = allData.length.toLocaleString('id-ID');
+      document.getElementById('score-valid').textContent = validCount.toLocaleString('id-ID');
+      document.getElementById('status-text').textContent = `${sourceLabel} • ${allData.length} baris (terbaru di atas)`;
+
+      applyFilter();
+    }
+
+    function fetchFreshCSV(cachedFallback) {
       const icon = document.getElementById('refresh-icon');
       icon.classList.add('fa-spin');
-      document.getElementById('status-text').textContent = 'Memuat data dari Google Sheets...';
-
-      Papa.parse(CSV_URL, {
-        download: true,
-        header: true,
-        skipEmptyLines: true,
+      const cacheBusterUrl = CSV_URL + (CSV_URL.includes('?') ? '&' : '?') + '_t=' + Date.now();
+      Papa.parse(cacheBusterUrl, {
+        download: true, header: true, skipEmptyLines: true,
         complete: function(results) {
           icon.classList.remove('fa-spin');
           const rows = results.data || [];
-          headers = results.meta.fields || (rows[0] ? Object.keys(rows[0]) : []);
-
-          detectColumns(headers);
-
-          allData = rows.map((row, idx) => {
-            const lat = latKey ? parseCoord(row[latKey]) : NaN;
-            const lng = lngKey ? parseCoord(row[lngKey]) : NaN;
-            const isValidCoord = !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
-
-            const images = [];
-            headers.forEach(h => images.push(...resolveImageUrls(h, row[h])));
-
-            return {
-              _id: idx + 1,
-              _raw: row,
-              _lat: lat,
-              _lng: lng,
-              _valid: isValidCoord,
-              _images: images
-            };
-          }).reverse();
-
-          populateStatusFilter();
-
-          const validCount = allData.filter(d => d._valid).length;
-          document.getElementById('score-total').textContent = allData.length.toLocaleString('id-ID');
-          document.getElementById('score-valid').textContent = validCount.toLocaleString('id-ID');
-          document.getElementById('status-text').textContent = `Terhubung • ${allData.length} baris dimuat (terbaru di atas)`;
-
-          applyFilter();
+          const fields = results.meta.fields || (rows[0] ? Object.keys(rows[0]) : []);
+          writeCache(rows, fields);
+          hydrateDataset(rows, fields, 'Live CSV');
         },
         error: function(err) {
           icon.classList.remove('fa-spin');
-          document.getElementById('status-text').textContent = 'Gagal memuat CSV. Periksa link / akses publik.';
-          const errHtml = `
-            <div class="p-6 text-center text-red-500 text-xs">
-              <i class="fa-solid fa-triangle-exclamation text-xl mb-2"></i>
-              <div>Gagal mengambil data dari link Google Sheets.</div>
-            </div>`;
-          document.getElementById('table-body').innerHTML = `<tr><td colspan="4">${errHtml}</td></tr>`;
-          document.getElementById('card-view-wrapper').innerHTML = errHtml;
+          if (cachedFallback && cachedFallback.rows?.length) {
+            hydrateDataset(cachedFallback.rows, cachedFallback.fields, `Offline Cache (${formatTimeAgo(cachedFallback.savedAt)})`);
+          } else {
+            document.getElementById('status-text').textContent = 'Gagal memuat CSV. Periksa link / akses publik.';
+          }
           console.error(err);
         }
       });
     }
 
-    function reloadData() { loadCSV(); }
+    function reloadData(forceFresh = false) {
+      const cached = readCache();
+      const isCacheFresh = cached && (Date.now() - cached.savedAt < CACHE_TTL_MS);
+      if (!forceFresh && cached?.rows?.length) {
+        hydrateDataset(cached.rows, cached.fields, `Cache (${formatTimeAgo(cached.savedAt)})`);
+        if (!isCacheFresh) fetchFreshCSV(cached);
+        return;
+      }
+      if (cached && !forceFresh) hydrateDataset(cached.rows, cached.fields, `Cache (${formatTimeAgo(cached.savedAt)})`);
+      fetchFreshCSV(cached);
+    }
+
+    function clearDateRange() {
+      document.getElementById('date-from').value = '';
+      document.getElementById('date-to').value = '';
+      applyFilter();
+    }
+
+    function clearChartBucketFilter() {
+      chartBucketFilter = null;
+      applyFilter();
+    }
+
+    function renderActiveFilterChips() {
+      const bar = document.getElementById('active-filters-bar');
+      const chips = [];
+      const selectedStatus = document.getElementById('status-filter').value;
+      const fromVal = document.getElementById('date-from').value;
+      const toVal = document.getElementById('date-to').value;
+
+      if (statusKey && selectedStatus !== '__ALL__') {
+        const label = selectedStatus === '__EMPTY__' ? '(Kosong)' : selectedStatus;
+        chips.push(`
+          <button onclick="quickFilterStatus('${escapeAttr(selectedStatus)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-medium hover:bg-blue-200">
+            <span>Status: ${escapeHtml(label)}</span><i class="fa-solid fa-xmark text-[9px]"></i>
+          </button>`);
+      }
+      if (fromVal || toVal) {
+        chips.push(`
+          <button onclick="clearDateRange()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium hover:bg-amber-200">
+            <span>Tanggal: ${fromVal || '...'} s/d ${toVal || '...'}</span><i class="fa-solid fa-xmark text-[9px]"></i>
+          </button>`);
+      }
+      if (chartBucketFilter) {
+        chips.push(`
+          <button onclick="clearChartBucketFilter()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-medium hover:bg-indigo-200">
+            <span>Grafik: ${escapeHtml(chartBucketFilter.key)}</span><i class="fa-solid fa-xmark text-[9px]"></i>
+          </button>`);
+      }
+
+      bar.classList.toggle('hidden', chips.length === 0);
+      bar.classList.toggle('flex', chips.length > 0);
+      bar.innerHTML = chips.join('');
+    }
 
     function applyFilter() {
       const q = document.getElementById('search-input').value.trim().toLowerCase();
       const selectedStatus = document.getElementById('status-filter').value;
+      const fromVal = document.getElementById('date-from').value;
+      const toVal = document.getElementById('date-to').value;
+
       document.getElementById('clear-search').classList.toggle('hidden', q === '');
+
+      const fromMs = fromVal ? new Date(fromVal + 'T00:00:00').getTime() : null;
+      const toMs = toVal ? new Date(toVal + 'T23:59:59.999').getTime() : null;
 
       filteredData = allData.filter(item => {
         if (statusKey && selectedStatus !== '__ALL__') {
           const rowStatus = String(item._raw[statusKey] ?? '').trim();
-          if (rowStatus !== selectedStatus) return false;
+          if (selectedStatus === '__EMPTY__') { if (rowStatus !== '') return false; }
+          else if (rowStatus !== selectedStatus) return false;
+        }
+        if ((fromMs !== null || toMs !== null)) {
+          if (!item._ts) return false;
+          const t = item._ts.getTime();
+          if (fromMs !== null && t < fromMs) return false;
+          if (toMs !== null && t > toMs) return false;
+        }
+        if (chartBucketFilter) {
+          if (!item._ts) return false;
+          const t = item._ts.getTime();
+          if (t < chartBucketFilter.startMs || t > chartBucketFilter.endMs) return false;
         }
         if (q) {
           return Object.values(item._raw).some(val => String(val || '').toLowerCase().includes(q));
@@ -512,52 +776,39 @@
         return true;
       });
 
+      renderActiveFilterChips();
       document.getElementById('score-filtered').textContent = filteredData.length.toLocaleString('id-ID');
       currentPage = 1;
-      renderDataView();
+      renderTable();
       renderMarkers();
+      renderCharts();
     }
 
-    function clearSearch() {
-      document.getElementById('search-input').value = '';
-      applyFilter();
-    }
-
+    function clearSearch() { document.getElementById('search-input').value = ''; applyFilter(); }
     document.getElementById('search-input').addEventListener('input', () => {
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(applyFilter, 200);
     });
 
-    function changePageSize() {
-      pageSize = parseInt(document.getElementById('page-size').value, 10);
-      currentPage = 1;
-      renderDataView();
-    }
+    function changePageSize() { pageSize = parseInt(document.getElementById('page-size').value, 10); currentPage = 1; renderTable(); }
+    function prevPage() { if (currentPage > 1) { currentPage--; renderTable(); } }
+    function nextPage() { const maxPage = Math.ceil(filteredData.length / pageSize) || 1; if (currentPage < maxPage) { currentPage++; renderTable(); } }
 
-    function prevPage() {
-      if (currentPage > 1) { currentPage--; renderDataView(); }
-    }
+    function renderTable() {
+      const thead = document.getElementById('table-head');
+      const tbody = document.getElementById('table-body');
+      const displayCols = headers.filter(h => h !== latKey && h !== lngKey).slice(0, 3);
 
-    function nextPage() {
-      const maxPage = Math.ceil(filteredData.length / pageSize) || 1;
-      if (currentPage < maxPage) { currentPage++; renderDataView(); }
-    }
-
-    function getDisplayCols() {
-      return headers.filter(h => h !== latKey && h !== lngKey).slice(0, 3);
-    }
-
-    function renderDataView() {
-      const displayCols = getDisplayCols();
+      thead.innerHTML = `<tr>
+        <th class="px-3 py-2.5 w-10 text-center">#</th>
+        ${displayCols.map(c => `<th class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(c)}</th>`).join('')}
+        <th class="px-3 py-2.5 text-center w-14">Pin</th>
+      </tr>`;
 
       if (filteredData.length === 0) {
-        document.getElementById('table-head').innerHTML = '';
-        document.getElementById('table-body').innerHTML = `<tr><td class="p-6 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
-        document.getElementById('card-view-wrapper').innerHTML = `<div class="col-span-full p-6 text-center text-slate-400 text-xs">Tidak ada data yang cocok.</div>`;
+        tbody.innerHTML = `<tr><td colspan="${displayCols.length + 2}" class="p-6 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
         document.getElementById('page-info').textContent = '0 - 0 dari 0';
         document.getElementById('page-num').textContent = '1';
-        document.getElementById('btn-prev').disabled = true;
-        document.getElementById('btn-next').disabled = true;
         return;
       }
 
@@ -565,11 +816,20 @@
       const end = Math.min(start + pageSize, filteredData.length);
       const pageItems = filteredData.slice(start, end);
 
-      if (viewMode === 'table') {
-        renderTable(pageItems, displayCols);
-      } else {
-        renderCards(pageItems, displayCols);
-      }
+      tbody.innerHTML = pageItems.map(item => {
+        const pinColor = statusKey ? getStatusColor(item._raw[statusKey]) : '#2563eb';
+        const isSelected = item._id === selectedRowId;
+        return `
+          <tr onclick="focusItem(${item._id})" class="${isSelected ? 'bg-blue-100/80 font-medium' : 'hover:bg-blue-50'} cursor-pointer transition">
+            <td class="px-3 py-2.5 text-center text-slate-400 font-mono text-[10px]">${item._id}</td>
+            ${displayCols.map(c => `<td class="px-3 py-2.5 max-w-[140px] truncate" title="${escapeHtml(item._raw[c])}">${escapeHtml(item._raw[c] || '-')}</td>`).join('')}
+            <td class="px-3 py-2.5 text-center">
+              ${item._valid
+                ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-white shadow-sm" style="background:${pinColor}"><i class="fa-solid fa-location-dot text-[11px]"></i></span>`
+                : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-400"><i class="fa-solid fa-ban text-[10px]"></i></span>`}
+            </td>
+          </tr>`;
+      }).join('');
 
       document.getElementById('page-info').textContent = `${start + 1} - ${end} dari ${filteredData.length}`;
       document.getElementById('page-num').textContent = `${currentPage} / ${Math.ceil(filteredData.length / pageSize) || 1}`;
@@ -577,125 +837,63 @@
       document.getElementById('btn-next').disabled = end >= filteredData.length;
     }
 
-    function renderTable(pageItems, displayCols) {
-      const thead = document.getElementById('table-head');
-      const tbody = document.getElementById('table-body');
-
-      thead.innerHTML = `
-        <tr>
-          <th class="px-3 py-2.5 w-10 text-center">#</th>
-          ${displayCols.map(c => `<th class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(c)}</th>`).join('')}
-          <th class="px-3 py-2.5 text-center w-14">Pin</th>
-        </tr>`;
-
-      tbody.innerHTML = pageItems.map(item => `
-        <tr onclick="focusItem(${item._id})" class="${selectedId === item._id ? 'bg-blue-50/90' : 'hover:bg-blue-50'} cursor-pointer transition">
-          <td class="px-3 py-2.5 text-center text-slate-400 font-mono text-[10px]">${item._id}</td>
-          ${displayCols.map(c => `<td class="px-3 py-2.5 max-w-[140px] truncate" title="${escapeAttr(item._raw[c])}">${escapeHtml(item._raw[c] || '-')}</td>`).join('')}
-          <td class="px-3 py-2.5 text-center">
-            ${item._valid
-              ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-600"><i class="fa-solid fa-location-dot text-[11px]"></i></span>`
-              : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-400"><i class="fa-solid fa-ban text-[10px]"></i></span>`
-            }
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    function renderCards(pageItems, displayCols) {
-      const wrap = document.getElementById('card-view-wrapper');
-      const primaryCol = displayCols[0];
-      const secondaryCols = displayCols.slice(1);
-
-      wrap.innerHTML = pageItems.map(item => {
-        const titleVal = primaryCol ? (item._raw[primaryCol] || `Baris #${item._id}`) : `Baris #${item._id}`;
-        const statusVal = statusKey ? String(item._raw[statusKey] ?? '').trim() : '';
-        const thumb = item._images && item._images[0];
-        const activeClass = selectedId === item._id ? 'ring-2 ring-blue-500 border-blue-400 bg-blue-50/40' : 'border-slate-200 bg-white hover:border-blue-300';
-
-        return `
-          <div onclick="focusItem(${item._id})" class="rounded-xl border ${activeClass} p-3 shadow-sm cursor-pointer transition flex gap-3 items-start">
-            ${thumb ? `
-              <div class="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
-                <img
-                  src="${escapeAttr(thumb.previewUrl)}"
-                  data-fallback="${escapeAttr(thumb.fallbackUrl)}"
-                  data-orig="${escapeAttr(thumb.originalUrl)}"
-                  alt="${escapeAttr(thumb.label)}"
-                  onerror="handleThumbError(this)"
-                  class="w-full h-full object-cover"
-                />
-              </div>
-            ` : `
-              <div class="w-10 h-10 rounded-lg ${item._valid ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-100 text-slate-400 border-slate-200'} border flex items-center justify-center shrink-0">
-                <i class="fa-solid ${item._valid ? 'fa-location-dot' : 'fa-ban'} text-sm"></i>
-              </div>
-            `}
-
-            <div class="min-w-0 flex-1">
-              <div class="flex items-start justify-between gap-2">
-                <h3 class="font-semibold text-xs sm:text-sm text-slate-800 line-clamp-1">${escapeHtml(titleVal)}</h3>
-                <span class="text-[10px] font-mono text-slate-400 shrink-0">#${item._id}</span>
-              </div>
-
-              ${secondaryCols.length > 0 ? `
-                <div class="mt-1 space-y-0.5 text-[11px] text-slate-600">
-                  ${secondaryCols.map(c => `
-                    <div class="truncate"><span class="text-slate-400">${escapeHtml(c)}:</span> ${escapeHtml(item._raw[c] || '-')}</div>
-                  `).join('')}
-                </div>
-              ` : ''}
-
-              <div class="mt-2 flex items-center justify-between gap-2">
-                ${statusVal
-                  ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200 truncate max-w-[160px]">${escapeHtml(statusVal)}</span>`
-                  : `<span class="text-[10px] text-slate-400">${item._valid ? `${item._lat.toFixed(4)}, ${item._lng.toFixed(4)}` : 'Tanpa koordinat'}</span>`
-                }
-                <span class="text-[10px] font-semibold text-blue-600 shrink-0">Detail <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function handleThumbError(imgEl) {
-      if (!imgEl.dataset.triedFallback && imgEl.dataset.fallback && imgEl.dataset.fallback !== imgEl.src) {
-        imgEl.dataset.triedFallback = '1';
-        imgEl.src = imgEl.dataset.fallback;
-        return;
+    function clearHeartbeat() {
+      if (heartbeatMarker) {
+        map.removeLayer(heartbeatMarker);
+        heartbeatMarker = null;
       }
-      const parent = imgEl.parentElement;
-      parent.innerHTML = `<div class="w-full h-full flex items-center justify-center text-slate-400"><i class="fa-solid fa-image-slash text-sm"></i></div>`;
+    }
+
+    function triggerHeartbeat(id, shouldPan = true) {
+      const item = allData.find(d => d._id === id);
+      if (!item || !item._valid) return;
+      const color = statusKey ? getStatusColor(item._raw[statusKey]) : '#2563eb';
+
+      const placePulse = () => {
+        clearHeartbeat();
+        const icon = L.divIcon({
+          className: 'heartbeat-icon-wrap',
+          html: `<div class="heartbeat-pin" style="--hb-color:${color}"><div class="heartbeat-ring"></div><div class="heartbeat-core"></div></div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        heartbeatMarker = L.marker([item._lat, item._lng], { icon, interactive: false, zIndexOffset: 900 }).addTo(map);
+        if (shouldPan) map.setView([item._lat, item._lng], Math.max(map.getZoom(), 16), { animate: true });
+      };
+
+      const marker = markerMap.get(id);
+      if (clusterEnabled && marker && shouldPan) {
+        clusterGroup.zoomToShowLayer(marker, placePulse);
+      } else {
+        placePulse();
+      }
     }
 
     function renderMarkers() {
-      markersLayer.clearLayers();
+      clearHeartbeat();
+      clusterGroup.clearLayers();
+      plainLayer.clearLayers();
       markerMap.clear();
       const bounds = [];
 
       filteredData.forEach(item => {
         if (!item._valid) return;
+        const pinColor = statusKey ? getStatusColor(item._raw[statusKey]) : '#2563eb';
         const marker = L.circleMarker([item._lat, item._lng], {
-          radius: 7,
-          fillColor: '#2563eb',
-          color: '#ffffff',
-          weight: 2,
-          opacity: 1,
-          fillOpacity: 0.9
+          radius: 7, fillColor: pinColor, color: '#ffffff', weight: 2, opacity: 1, fillOpacity: 0.92, statusColor: pinColor
         });
-
         marker.on('click', () => {
+          selectedRowId = item._id;
           showDetail(item);
-          map.setView([item._lat, item._lng], Math.max(map.getZoom(), 15), { animate: true });
+          triggerHeartbeat(item._id, true);
+          renderTable();
         });
-
-        marker.addTo(markersLayer);
+        (clusterEnabled ? clusterGroup : plainLayer).addLayer(marker);
         markerMap.set(item._id, marker);
         bounds.push([item._lat, item._lng]);
       });
 
-      if (bounds.length > 0) {
+      if (bounds.length > 0 && !selectedRowId) {
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
       }
     }
@@ -708,49 +906,219 @@
     function focusItem(id) {
       const item = allData.find(d => d._id === id);
       if (!item) return;
-      selectedId = id;
-      renderDataView();
+      selectedRowId = id;
+      renderTable();
       showDetail(item);
-      if (item._valid) {
-        map.setView([item._lat, item._lng], 16, { animate: true });
-        const marker = markerMap.get(id);
-        if (marker) {
-          marker.setStyle({ fillColor: '#ef4444', radius: 10 });
-          setTimeout(() => marker.setStyle({ fillColor: '#2563eb', radius: 7 }), 1500);
-        }
-      }
+      if (item._valid) triggerHeartbeat(id, true);
     }
 
+    // ===== GRAFIK & INTERAKSI FILTER =====
+    function toggleCharts() {
+      const panel = document.getElementById('charts-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) renderCharts();
+      setTimeout(() => map.invalidateSize(), 200);
+    }
+
+    function setTimeGroup(mode) {
+      currentTimeGroup = mode;
+      ['daily', 'weekly', 'monthly', 'quarterly', 'semester', 'yearly'].forEach(m => {
+        document.getElementById(`tg-${m}`).className = m === mode
+          ? 'px-2 py-1 rounded-md bg-white shadow-sm text-blue-600 shrink-0'
+          : 'px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 shrink-0';
+      });
+      renderTimeChart();
+    }
+
+    function setTimeChartType(type) {
+      currentTimeChartType = type;
+      ['bar', 'line'].forEach(t => {
+        document.getElementById(`tc-${t}`).className = t === type
+          ? 'px-2 py-1 rounded-md bg-white shadow-sm text-blue-600'
+          : 'px-2 py-1 rounded-md text-slate-600 hover:text-slate-900';
+      });
+      renderTimeChart();
+    }
+
+    function setStatusChartType(type) {
+      currentStatusChartType = type;
+      ['doughnut', 'pie'].forEach(t => {
+        document.getElementById(`sc-${t}`).className = t === type
+          ? 'px-2 py-1 rounded-md bg-white shadow-sm text-blue-600'
+          : 'px-2 py-1 rounded-md text-slate-600 hover:text-slate-900';
+      });
+      renderStatusChart();
+    }
+
+    function getBucketBounds(dt, mode) {
+      const y = dt.getFullYear();
+      const m = dt.getMonth();
+      const d = dt.getDate();
+
+      if (mode === 'daily') {
+        const start = new Date(y, m, d, 0, 0, 0, 0);
+        const end = new Date(y, m, d, 23, 59, 59, 999);
+        return { key: `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, startMs: start.getTime(), endMs: end.getTime() };
+      }
+      if (mode === 'weekly') {
+        const start = new Date(y, m, d);
+        const day = (start.getDay() + 6) % 7;
+        start.setDate(start.getDate() - day);
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        end.setHours(23, 59, 59, 999);
+        return { key: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')} (W)`, startMs: start.getTime(), endMs: end.getTime() };
+      }
+      if (mode === 'monthly') {
+        const start = new Date(y, m, 1, 0, 0, 0, 0);
+        const end = new Date(y, m + 1, 0, 23, 59, 59, 999);
+        return { key: `${y}-${String(m + 1).padStart(2, '0')}`, startMs: start.getTime(), endMs: end.getTime() };
+      }
+      if (mode === 'quarterly') {
+        const q = Math.floor(m / 3); // 0..3
+        const start = new Date(y, q * 3, 1, 0, 0, 0, 0);
+        const end = new Date(y, q * 3 + 3, 0, 23, 59, 59, 999);
+        return { key: `${y} Q${q + 1}`, startMs: start.getTime(), endMs: end.getTime() };
+      }
+      if (mode === 'semester') {
+        const s = m < 6 ? 1 : 2;
+        const start = new Date(y, (s - 1) * 6, 1, 0, 0, 0, 0);
+        const end = new Date(y, s * 6, 0, 23, 59, 59, 999);
+        return { key: `${y} S${s}`, startMs: start.getTime(), endMs: end.getTime() };
+      }
+      // yearly
+      const start = new Date(y, 0, 1, 0, 0, 0, 0);
+      const end = new Date(y, 11, 31, 23, 59, 59, 999);
+      return { key: `${y}`, startMs: start.getTime(), endMs: end.getTime() };
+    }
+
+    function renderCharts() {
+      if (document.getElementById('charts-panel').classList.contains('hidden')) return;
+      renderTimeChart();
+      renderStatusChart();
+    }
+
+    function renderTimeChart() {
+      const ctx = document.getElementById('timeChart').getContext('2d');
+      if (timeChartInstance) timeChartInstance.destroy();
+
+      const buckets = new Map();
+      filteredData.forEach(item => {
+        if (!item._ts) return;
+        const b = getBucketBounds(item._ts, currentTimeGroup);
+        if (!buckets.has(b.key)) buckets.set(b.key, { ...b, count: 0 });
+        buckets.get(b.key).count++;
+      });
+
+      const sorted = Array.from(buckets.values()).sort((a, b) => a.startMs - b.startMs);
+      const labels = sorted.map(b => b.key);
+      const values = sorted.map(b => b.count);
+
+      timeChartInstance = new Chart(ctx, {
+        type: currentTimeChartType,
+        data: {
+          labels: labels.length ? labels : ['Tidak ada data'],
+          datasets: [{
+            label: 'Jumlah Input',
+            data: values.length ? values : [0],
+            backgroundColor: currentTimeChartType === 'bar' ? 'rgba(37, 99, 235, 0.8)' : 'rgba(37, 99, 235, 0.18)',
+            borderColor: '#2563eb',
+            borderWidth: 2,
+            borderRadius: currentTimeChartType === 'bar' ? 4 : 0,
+            fill: currentTimeChartType === 'line',
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (!elements.length || !sorted.length) return;
+            const b = sorted[elements[0].index];
+            if (chartBucketFilter && chartBucketFilter.key === b.key && chartBucketFilter.mode === currentTimeGroup) {
+              chartBucketFilter = null;
+            } else {
+              chartBucketFilter = { mode: currentTimeGroup, key: b.key, startMs: b.startMs, endMs: b.endMs };
+            }
+            applyFilter();
+          },
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } } },
+            x: { ticks: { font: { size: 10 }, maxRotation: 45, minRotation: 0 } }
+          }
+        }
+      });
+    }
+
+    function renderStatusChart() {
+      const ctx = document.getElementById('statusChart').getContext('2d');
+      if (statusChartInstance) statusChartInstance.destroy();
+
+      const counts = new Map();
+      if (statusKey) {
+        filteredData.forEach(item => {
+          const val = String(item._raw[statusKey] ?? '').trim() || '(Kosong)';
+          counts.set(val, (counts.get(val) || 0) + 1);
+        });
+      }
+
+      const labels = Array.from(counts.keys()).sort((a, b) => a.localeCompare(b, 'id'));
+      const data = labels.map(l => counts.get(l));
+      const bgColors = labels.map(l => getStatusColor(l));
+
+      statusChartInstance = new Chart(ctx, {
+        type: currentStatusChartType,
+        data: {
+          labels: labels.length ? labels : ['Tidak ada Status'],
+          datasets: [{
+            data: data.length ? data : [1],
+            backgroundColor: bgColors.length ? bgColors : ['#cbd5e1'],
+            borderColor: '#ffffff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (!elements.length || !statusKey || !labels.length) return;
+            const clicked = labels[elements[0].index];
+            const filterVal = clicked === '(Kosong)' ? '__EMPTY__' : clicked;
+            quickFilterStatus(filterVal);
+          },
+          plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 10 } } } }
+        }
+      });
+    }
+
+    // ===== FLOATING DETAIL =====
     function showDetail(item) {
       const card = document.getElementById('detail-card');
+      const headerEl = document.getElementById('detail-header');
+      const badgeEl = document.getElementById('detail-badge');
       const titleEl = document.getElementById('detail-title');
       const galleryEl = document.getElementById('detail-gallery');
       const contentEl = document.getElementById('detail-content');
       const linkEl = document.getElementById('detail-gmaps-link');
 
+      const pinColor = statusKey ? getStatusColor(item._raw[statusKey]) : '#2563eb';
+      headerEl.style.backgroundColor = pinColor;
+      badgeEl.textContent = statusKey && item._raw[statusKey] ? `Status: ${item._raw[statusKey]}` : 'Detail Lokasi Geotag';
+
       const firstTextCol = headers.find(h => h !== latKey && h !== lngKey && item._raw[h] && !/^https?:\/\//i.test(item._raw[h]));
       titleEl.textContent = firstTextCol ? item._raw[firstTextCol] : `Baris #${item._id}`;
 
-      if (item._images && item._images.length > 0) {
+      if (item._images?.length) {
         galleryEl.classList.remove('hidden');
-        galleryEl.innerHTML = `
-          <div class="flex gap-2 overflow-x-auto pb-1.5">
-            ${item._images.map(img => `
-              <div class="relative shrink-0 w-36 h-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 group">
-                <img
-                  src="${escapeAttr(img.previewUrl)}"
-                  data-fallback="${escapeAttr(img.fallbackUrl)}"
-                  data-orig="${escapeAttr(img.originalUrl)}"
-                  alt="${escapeAttr(img.label)}"
-                  onclick="openLightbox(this.src, this.dataset.orig)"
-                  onerror="handleImgError(this)"
-                  class="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition"
-                />
-                <span class="absolute bottom-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded">${escapeHtml(img.label)}</span>
-              </div>
-            `).join('')}
-          </div>
-        `;
+        galleryEl.innerHTML = `<div class="flex gap-2 overflow-x-auto pb-1.5">` + item._images.map(img => `
+          <div class="relative shrink-0 w-36 h-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 group">
+            <img src="${escapeAttr(img.previewUrl)}" data-fallback="${escapeAttr(img.fallbackUrl)}" data-orig="${escapeAttr(img.originalUrl)}"
+                 alt="${escapeAttr(img.label)}" onclick="openLightbox(this.src, this.dataset.orig)" onerror="handleImgError(this)"
+                 class="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition" />
+            <span class="absolute bottom-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded">${escapeHtml(img.label)}</span>
+          </div>`).join('') + `</div>`;
       } else {
         galleryEl.classList.add('hidden');
         galleryEl.innerHTML = '';
@@ -759,97 +1127,41 @@
       contentEl.innerHTML = headers.map(h => {
         const val = item._raw[h] || '-';
         const isUrl = /^https?:\/\//i.test(String(val).trim());
-        return `
-          <div class="border-b border-slate-100 pb-1.5 last:border-0">
-            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">${escapeHtml(h)}</div>
-            <div class="text-slate-800 break-words mt-0.5">
-              ${isUrl
-                ? `<a href="${escapeAttr(val)}" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all">${escapeHtml(val)}</a>`
-                : escapeHtml(val)
-              }
-            </div>
-          </div>
-        `;
+        return `<div class="border-b border-slate-100 pb-1.5 last:border-0">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">${escapeHtml(h)}</div>
+          <div class="text-slate-800 break-words mt-0.5">${isUrl ? `<a href="${escapeAttr(val)}" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all">${escapeHtml(val)}</a>` : escapeHtml(val)}</div>
+        </div>`;
       }).join('');
 
-      if (item._valid) {
-        linkEl.href = `https://www.google.com/maps?q=${item._lat},${item._lng}`;
-        linkEl.classList.remove('hidden');
-      } else {
-        linkEl.classList.add('hidden');
-      }
+      if (item._valid) { linkEl.href = `https://www.google.com/maps?q=${item._lat},${item._lng}`; linkEl.classList.remove('hidden'); }
+      else { linkEl.classList.add('hidden'); }
 
       card.classList.remove('hidden');
     }
 
     function handleImgError(imgEl) {
       if (!imgEl.dataset.triedFallback && imgEl.dataset.fallback && imgEl.dataset.fallback !== imgEl.src) {
-        imgEl.dataset.triedFallback = '1';
-        imgEl.src = imgEl.dataset.fallback;
-        return;
+        imgEl.dataset.triedFallback = '1'; imgEl.src = imgEl.dataset.fallback; return;
       }
-      const parent = imgEl.parentElement;
       const orig = imgEl.dataset.orig || '#';
-      parent.innerHTML = `
-        <a href="${escapeAttr(orig)}" target="_blank" rel="noopener" class="w-full h-full flex flex-col items-center justify-center text-[10px] text-slate-500 p-2 text-center hover:bg-slate-200">
-          <i class="fa-solid fa-image-slash text-base mb-1 text-slate-400"></i>
-          <span>Preview diblokir, buka link</span>
-        </a>
-      `;
+      imgEl.parentElement.innerHTML = `<a href="${escapeAttr(orig)}" target="_blank" rel="noopener" class="w-full h-full flex flex-col items-center justify-center text-[10px] text-slate-500 p-2 text-center hover:bg-slate-200"><i class="fa-solid fa-image-slash text-base mb-1 text-slate-400"></i><span>Preview diblokir, buka link</span></a>`;
     }
 
-    function openLightbox(src, origUrl) {
-      document.getElementById('lightbox-img').src = src;
-      document.getElementById('lightbox-orig').href = origUrl || src;
-      document.getElementById('lightbox').classList.remove('hidden');
-    }
-
-    function closeLightbox() {
-      document.getElementById('lightbox').classList.add('hidden');
-      document.getElementById('lightbox-img').src = '';
-    }
-
-    function closeDetail() {
-      document.getElementById('detail-card').classList.add('hidden');
-    }
-
-    // Di mobile: siklus Split (54/46) -> Fokus Peta -> Kembali Split
-    let mobileLayoutState = 'split';
+    function openLightbox(src, origUrl) { document.getElementById('lightbox-img').src = src; document.getElementById('lightbox-orig').href = origUrl || src; document.getElementById('lightbox').classList.remove('hidden'); }
+    function closeLightbox() { document.getElementById('lightbox').classList.add('hidden'); document.getElementById('lightbox-img').src = ''; }
+    function closeDetail() { document.getElementById('detail-card').classList.add('hidden'); }
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
-      const mapPanel = document.getElementById('map-panel');
-      const label = document.getElementById('toggle-label');
-
-      if (mobileLayoutState === 'split') {
-        sidebar.classList.add('hidden');
-        mapPanel.classList.remove('h-[46%]');
-        mapPanel.classList.add('h-full');
-        label.textContent = 'Data';
-        mobileLayoutState = 'map';
-      } else {
-        sidebar.classList.remove('hidden');
-        sidebar.classList.remove('h-full');
-        sidebar.classList.add('h-[54%]');
-        mapPanel.classList.remove('h-full');
-        mapPanel.classList.add('h-[46%]');
-        label.textContent = 'Peta';
-        mobileLayoutState = 'split';
-      }
-      setTimeout(() => map.invalidateSize(), 200);
+      const isHidden = sidebar.classList.contains('hidden');
+      sidebar.classList.toggle('hidden', !isHidden);
+      document.getElementById('toggle-label').textContent = isHidden ? 'Data' : 'Peta';
+      setTimeout(() => map.invalidateSize(), 250);
     }
 
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text == null ? '' : String(text);
-      return div.innerHTML;
-    }
+    function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text == null ? '' : String(text); return div.innerHTML; }
+    function escapeAttr(text) { return String(text ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
-    function escapeAttr(text) {
-      return String(text ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    syncViewButtons();
-    loadCSV();
+    reloadData(false);
   </script>
 </body>
 </html>
