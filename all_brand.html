@@ -10,6 +10,7 @@
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
     <style>
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -125,7 +126,7 @@
                             <label class="block text-sm font-semibold text-gray-600 mb-1">Departemen</label>
                             <select v-model="filters.departemen" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="">-- Semua Departemen --</option>
-                                <option v-for="opt in options.departemen" :value="opt">{{ opt }}</option>
+                                <option v-for="opt in options.departemen" :key="opt" :value="opt">{{ opt }}</option>
                             </select>
                         </div>
 
@@ -134,7 +135,7 @@
                             <label class="block text-sm font-semibold text-gray-600 mb-1">Kategori</label>
                             <select v-model="filters.kategori" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="">-- Semua Kategori --</option>
-                                <option v-for="opt in options.kategori" :value="opt">{{ opt }}</option>
+                                <option v-for="opt in options.kategori" :key="opt" :value="opt">{{ opt }}</option>
                             </select>
                         </div>
 
@@ -143,13 +144,13 @@
                             <label class="block text-sm font-semibold text-gray-600 mb-1">Subkategori</label>
                             <select v-model="filters.subkategori" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="">-- Semua Subkategori --</option>
-                                <option v-for="opt in options.subkategori" :value="opt">{{ opt }}</option>
+                                <option v-for="opt in options.subkategori" :key="opt" :value="opt">{{ opt }}</option>
                             </select>
                         </div>
 
                         <!-- Salesman Name -->
                         <div class="relative salesman-dropdown-container">
-                            <label class="block text-sm font-semibold text-gray-600 mb-1">Salesman Name (Kolom AP)</label>
+                            <label class="block text-sm font-semibold text-gray-600 mb-1">Salesman Name</label>
                             <div class="relative">
                                 <input type="text" 
                                        v-model="salesmanSearchQuery" 
@@ -157,7 +158,7 @@
                                        @input="onSalesmanInput" 
                                        placeholder="Ketik / Pilih Salesman..." 
                                        class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
-                                <button v-if="filters.salesman" @click="clearSalesman" class="absolute inset-y-0 right-0 flex items-center pr-2 text-gray-400 hover:text-gray-600">
+                                <button v-if="filters.salesman" @click="clearSalesman" class="absolute inset-y-0 right-0 flex items-center pr-2 text-gray-400 hover:text-gray-600" title="Hapus filter salesman">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                 </button>
                             </div>
@@ -302,6 +303,79 @@
                         </div>
                     </div>
 
+                    <!-- Section Chart Salesman (Doughnut / Pie) -->
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <div class="xl:col-span-5 bg-white rounded-xl shadow-sm p-5 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3 mb-4">
+                                <div>
+                                    <h3 class="font-bold text-gray-800">Kontribusi Salesman</h3>
+                                    <p class="text-xs text-gray-500">Klik slice untuk memfilter salesman</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="inline-flex bg-gray-100 p-0.5 rounded-lg text-xs">
+                                        <button @click="chartType = 'doughnut'" :class="chartType === 'doughnut' ? 'bg-white shadow text-indigo-700 font-semibold' : 'text-gray-600'" class="px-2.5 py-1 rounded-md transition-all">Doughnut</button>
+                                        <button @click="chartType = 'pie'" :class="chartType === 'pie' ? 'bg-white shadow text-indigo-700 font-semibold' : 'text-gray-600'" class="px-2.5 py-1 rounded-md transition-all">Pie</button>
+                                    </div>
+                                    <select v-model="chartMetric" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-indigo-500">
+                                        <option value="NET_AMOUNT">Net Amount</option>
+                                        <option value="GROSS_AMOUNT">Gross Amount</option>
+                                        <option value="QTY">Total Qty</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="relative h-72 w-full flex items-center justify-center">
+                                <canvas ref="salesmanChartCanvas"></canvas>
+                                <div v-if="salesmanChartStats.items.length === 0" class="absolute inset-0 flex items-center justify-center text-sm text-gray-400">
+                                    Tidak ada data untuk grafik
+                                </div>
+                            </div>
+
+                            <div v-if="filters.salesman" class="mt-3 flex items-center justify-between bg-indigo-50 text-indigo-800 text-xs px-3 py-2 rounded-lg">
+                                <span>Filter aktif: <strong>{{ filters.salesman }}</strong></span>
+                                <button @click="clearSalesman" class="underline font-semibold hover:text-indigo-950">Reset</button>
+                            </div>
+                        </div>
+
+                        <div class="xl:col-span-7 bg-white rounded-xl shadow-sm p-5 flex flex-col">
+                            <div class="flex items-center justify-between border-b pb-3 mb-3">
+                                <h3 class="font-bold text-gray-800">Ringkasan Performa Salesman</h3>
+                                <span class="text-xs text-gray-500">{{ salesmanChartStats.items.length }} salesman aktif</span>
+                            </div>
+                            <div class="overflow-y-auto max-h-80">
+                                <table class="w-full text-sm text-left text-gray-600">
+                                    <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0">
+                                        <tr>
+                                            <th class="px-3 py-2">Salesman</th>
+                                            <th class="px-3 py-2 text-right">Qty</th>
+                                            <th class="px-3 py-2 text-right">Gross</th>
+                                            <th class="px-3 py-2 text-right">Net Amount</th>
+                                            <th class="px-3 py-2 text-right">Share</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, idx) in salesmanChartStats.items" :key="item.name"
+                                            @click="selectSalesman(item.name === filters.salesman ? '' : item.name)"
+                                            class="border-b hover:bg-indigo-50/60 cursor-pointer"
+                                            :class="{'bg-indigo-50 font-semibold': item.name === filters.salesman}">
+                                            <td class="px-3 py-2 flex items-center gap-2">
+                                                <span class="inline-block w-3 h-3 rounded-full flex-shrink-0" :style="{ backgroundColor: item.color }"></span>
+                                                <span class="truncate max-w-[180px]" :title="item.name">{{ item.name }}</span>
+                                            </td>
+                                            <td class="px-3 py-2 text-right">{{ formatNumber(item.qty) }}</td>
+                                            <td class="px-3 py-2 text-right">{{ formatCurrency(item.gross) }}</td>
+                                            <td class="px-3 py-2 text-right text-indigo-700 font-medium">{{ formatCurrency(item.net) }}</td>
+                                            <td class="px-3 py-2 text-right">{{ item.share.toFixed(1) }}%</td>
+                                        </tr>
+                                        <tr v-if="salesmanChartStats.items.length === 0">
+                                            <td colspan="5" class="px-3 py-6 text-center text-gray-400">Belum ada data salesman.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Data Container -->
                     <div class="bg-white rounded-xl shadow-sm overflow-hidden flex flex-col mb-8">
                         <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
@@ -428,6 +502,12 @@
         // GANTI URL DI BAWAH INI DENGAN URL WEB APP APPS SCRIPT ANDA
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwRySD782O6_g2gGzF3BNtioFF_IPo8hQn8-OKAJ407Qn9iuULCMmWuBYB1xv1be_8_qQ/exec';
 
+        const CHART_COLORS = [
+            '#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444',
+            '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1',
+            '#84cc16', '#64748b'
+        ];
+
         const { createApp } = Vue;
 
         createApp({
@@ -442,13 +522,11 @@
                     selectedBrandName: '',
                     activeBrand: null,
 
-                    // State Modal Password Brand Navbar
                     showBrandPasswordModal: false,
                     pendingBrandName: '',
                     brandPasswordInput: '',
                     brandPasswordError: false,
 
-                    // State Sidebar Hide/Unhide
                     sidebarOpen: true,
                     mobileFilterOpen: false,
 
@@ -469,6 +547,10 @@
                     salesmanSearchQuery: '',
                     showSalesmanDropdown: false,
                     salesmanColumnKey: '', 
+
+                    chartType: 'doughnut',
+                    chartMetric: 'NET_AMOUNT',
+                    salesmanChartInstance: null,
                     
                     filters: {
                         tahun: [],
@@ -510,8 +592,8 @@
                     });
 
                     if (this.filters.startDate || this.filters.endDate) {
-                        const start = this.filters.startDate ? new Date(this.filters.startDate) : null;
-                        const end = this.filters.endDate ? new Date(this.filters.endDate) : null;
+                        const start = this.filters.startDate ? this.parseDate(this.filters.startDate) : null;
+                        const end = this.filters.endDate ? this.parseDate(this.filters.endDate) : null;
                         if (end) end.setHours(23, 59, 59, 999);
 
                         result = result.filter(row => {
@@ -528,10 +610,7 @@
                     if (this.filters.subkategori) result = result.filter(row => this.getCol(row, ['SUBKATEGORI']) === this.filters.subkategori);
                     
                     if (this.filters.salesman) {
-                        result = result.filter(row => {
-                            const val = this.getSalesmanValue(row);
-                            return val === this.filters.salesman;
-                        });
+                        result = result.filter(row => this.getSalesmanValue(row) === this.filters.salesman);
                     }
 
                     if (this.searchQuery) {
@@ -540,13 +619,13 @@
                             return (
                                 (row.ITEM_NO && String(row.ITEM_NO).toLowerCase().includes(q)) ||
                                 (row.ITEM_NAME && String(row.ITEM_NAME).toLowerCase().includes(q)) ||
-                                (this.getSalesmanValue(row) && String(this.getSalesmanValue(row)).toLowerCase().includes(q))
+                                String(this.getSalesmanValue(row)).toLowerCase().includes(q)
                             );
                         });
                     }
 
                     if (this.sortKey) {
-                        result.sort((a, b) => {
+                        result = [...result].sort((a, b) => {
                             let valA = this.getSortValue(a, this.sortKey);
                             let valB = this.getSortValue(b, this.sortKey);
 
@@ -581,34 +660,144 @@
 
                     acc.uniqueItemCount = uniqueItems.size;
                     return acc;
+                },
+                salesmanChartStats() {
+                    const map = new Map();
+                    for (const row of this.filteredData) {
+                        const name = this.getSalesmanValue(row) || 'Tanpa Salesman';
+                        const current = map.get(name) || { name, qty: 0, gross: 0, net: 0 };
+                        current.qty += this.parseNum(row.QTY);
+                        current.gross += this.parseNum(row.GROSS_AMOUNT);
+                        current.net += this.parseNum(row.NET_AMOUNT);
+                        map.set(name, current);
+                    }
+
+                    const metricKey = this.chartMetric === 'QTY' ? 'qty' : (this.chartMetric === 'GROSS_AMOUNT' ? 'gross' : 'net');
+                    const sorted = Array.from(map.values()).sort((a, b) => b[metricKey] - a[metricKey]);
+                    const total = sorted.reduce((sum, item) => sum + Math.max(0, item[metricKey]), 0);
+
+                    const items = sorted.map((item, idx) => ({
+                        ...item,
+                        metricValue: item[metricKey],
+                        share: total > 0 ? (Math.max(0, item[metricKey]) / total) * 100 : 0,
+                        color: CHART_COLORS[idx % CHART_COLORS.length]
+                    }));
+
+                    return { items, total };
                 }
             },
             watch: {
-                filteredData: {
-                    handler() {
-                        this.currentPage = 1;
-                    },
-                    deep: true
+                filteredData() {
+                    this.currentPage = 1;
+                    this.$nextTick(() => this.renderSalesmanChart());
+                },
+                chartType() {
+                    this.$nextTick(() => this.renderSalesmanChart());
+                },
+                chartMetric() {
+                    this.$nextTick(() => this.renderSalesmanChart());
+                },
+                isAuthenticated(val) {
+                    if (val) {
+                        this.$nextTick(() => this.renderSalesmanChart());
+                    }
                 }
             },
             mounted() {
-                window.addEventListener('resize', () => {
+                this.handleResize = () => {
                     this.isMobile = window.innerWidth < 768;
-                });
-                
+                };
+                window.addEventListener('resize', this.handleResize);
                 document.addEventListener('click', this.closeDropdowns);
                 this.fetchBrandConfig();
             },
             beforeUnmount() {
+                window.removeEventListener('resize', this.handleResize);
                 document.removeEventListener('click', this.closeDropdowns);
+                if (this.salesmanChartInstance) {
+                    this.salesmanChartInstance.destroy();
+                    this.salesmanChartInstance = null;
+                }
             },
             methods: {
+                renderSalesmanChart() {
+                    const canvas = this.$refs.salesmanChartCanvas;
+                    if (!canvas) return;
+
+                    if (this.salesmanChartInstance) {
+                        this.salesmanChartInstance.destroy();
+                        this.salesmanChartInstance = null;
+                    }
+
+                    const items = this.salesmanChartStats.items;
+                    if (!items.length || typeof Chart === 'undefined') return;
+
+                    const topItems = items.slice(0, 10);
+                    const otherItems = items.slice(10);
+                    const chartRows = [...topItems];
+
+                    if (otherItems.length > 0) {
+                        const otherQty = otherItems.reduce((s, x) => s + x.qty, 0);
+                        const otherGross = otherItems.reduce((s, x) => s + x.gross, 0);
+                        const otherNet = otherItems.reduce((s, x) => s + x.net, 0);
+                        const metricKey = this.chartMetric === 'QTY' ? otherQty : (this.chartMetric === 'GROSS_AMOUNT' ? otherGross : otherNet);
+                        chartRows.push({
+                            name: 'Lainnya',
+                            qty: otherQty,
+                            gross: otherGross,
+                            net: otherNet,
+                            metricValue: metricKey,
+                            color: '#94a3b8'
+                        });
+                    }
+
+                    const vm = this;
+                    this.salesmanChartInstance = new Chart(canvas.getContext('2d'), {
+                        type: this.chartType,
+                        data: {
+                            labels: chartRows.map(r => r.name),
+                            datasets: [{
+                                data: chartRows.map(r => Math.max(0, r.metricValue)),
+                                backgroundColor: chartRows.map(r => r.color),
+                                borderColor: '#ffffff',
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: this.chartType === 'doughnut' ? '62%' : '0%',
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: { boxWidth: 12, font: { size: 11 } }
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label(ctx) {
+                                            const val = ctx.parsed || 0;
+                                            const formatted = vm.chartMetric === 'QTY' ? vm.formatNumber(val) : vm.formatCurrency(val);
+                                            return `${ctx.label}: ${formatted}`;
+                                        }
+                                    }
+                                }
+                            },
+                            onClick(_evt, elements) {
+                                if (!elements.length) return;
+                                const chosen = chartRows[elements[0].index];
+                                if (chosen && chosen.name !== 'Lainnya') {
+                                    vm.selectSalesman(chosen.name === vm.filters.salesman ? '' : chosen.name);
+                                }
+                            }
+                        }
+                    });
+                },
                 async fetchBrandConfig() {
                     try {
                         const response = await fetch(APPS_SCRIPT_URL);
                         const result = await response.json();
                         
-                        if (result.status === 'success' && result.brands.length > 0) {
+                        if (result.status === 'success' && Array.isArray(result.brands) && result.brands.length > 0) {
                             this.brandList = result.brands;
                             this.selectedBrandName = this.brandList[0].brand;
                         } else {
@@ -679,9 +868,10 @@
                         dynamicTyping: true,
                         skipEmptyLines: true,
                         complete: (results) => {
-                            this.rawData = results.data;
+                            this.rawData = results.data || [];
                             this.extractOptions();
                             this.isLoading = false;
+                            this.$nextTick(() => this.renderSalesmanChart());
                         },
                         error: (error) => {
                             console.error("Error fetching CSV:", error);
@@ -694,10 +884,13 @@
                     if (this.rawData.length === 0) return;
 
                     const keys = Object.keys(this.rawData[0]);
-                    if (keys.length > 41) {
-                        this.salesmanColumnKey = keys[41]; 
+                    const namedSalesKey = keys.find(k => ['SALESMAN_NAME', 'SALESMAN', 'NAMA_SALESMAN'].includes(String(k).trim().toUpperCase()));
+                    if (namedSalesKey) {
+                        this.salesmanColumnKey = namedSalesKey;
+                    } else if (keys.length > 41) {
+                        this.salesmanColumnKey = keys[41];
                     } else {
-                        this.salesmanColumnKey = keys.find(k => k.toUpperCase().includes('SALESMAN')) || 'SALESMAN_NAME';
+                        this.salesmanColumnKey = keys.find(k => String(k).toUpperCase().includes('SALESMAN')) || 'SALESMAN_NAME';
                     }
 
                     const tahuns = new Set();
@@ -713,7 +906,7 @@
                         const dept = this.getCol(row, ['DEPARTEMEN']);
                         const kat = this.getCol(row, ['KATEGORI', 'KATEGOR']);
                         const subkat = this.getCol(row, ['SUBKATEGORI']);
-                        const salesm = row[this.salesmanColumnKey] ? String(row[this.salesmanColumnKey]).trim() : '';
+                        const salesm = this.getSalesmanValue(row);
 
                         if (tahun) tahuns.add(tahun);
                         if (bulan) bulans.add(bulan);
@@ -723,14 +916,12 @@
                         if (salesm) sales.add(salesm);
                     });
 
-                    this.options.tahun = Array.from(tahuns).sort((a,b) => b - a);
-                    
-                    const monthOrder = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "01", "02", "03", "04", "05", "06", "07", "08", "09"];
+                    this.options.tahun = Array.from(tahuns).sort((a, b) => Number(b) - Number(a));
                     this.options.bulan = Array.from(bulans).sort((a, b) => {
-                        let idxA = monthOrder.indexOf(String(a));
-                        let idxB = monthOrder.indexOf(String(b));
-                        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-                        return parseInt(a) - parseInt(b);
+                        const numA = parseInt(a, 10);
+                        const numB = parseInt(b, 10);
+                        if (!Number.isNaN(numA) && !Number.isNaN(numB)) return numA - numB;
+                        return String(a).localeCompare(String(b));
                     });
                     
                     this.filters.tahun = [...this.options.tahun];
@@ -742,10 +933,11 @@
                     this.options.salesman = Array.from(sales).sort();
                 },
                 getSalesmanValue(row) {
-                    if (this.salesmanColumnKey && row[this.salesmanColumnKey] !== undefined) {
-                        return String(row[this.salesmanColumnKey]).trim();
+                    if (this.salesmanColumnKey && row[this.salesmanColumnKey] !== undefined && row[this.salesmanColumnKey] !== null) {
+                        const v = String(row[this.salesmanColumnKey]).trim();
+                        if (v) return v;
                     }
-                    return this.getCol(row, ['SALESMAN_NAME']);
+                    return this.getCol(row, ['SALESMAN_NAME', 'SALESMAN']);
                 },
                 onSalesmanInput() {
                     this.showSalesmanDropdown = true;
@@ -779,7 +971,7 @@
                     if (key === 'SALESMAN_NAME') {
                         return this.getSalesmanValue(row).toLowerCase();
                     }
-                    let val = row[key];
+                    const val = row[key];
                     if (key === 'FORM_DATE') {
                         const d = this.parseDate(val);
                         return d ? d.getTime() : 0;
@@ -791,8 +983,8 @@
                 },
                 getMonthName(monthNum) {
                     const monthNames = ["", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-                    const idx = parseInt(monthNum);
-                    return !isNaN(idx) && monthNames[idx] ? `${monthNum} - ${monthNames[idx]}` : monthNum;
+                    const idx = parseInt(monthNum, 10);
+                    return !Number.isNaN(idx) && monthNames[idx] ? `${monthNum} - ${monthNames[idx]}` : monthNum;
                 },
                 selectAll(type) {
                     this.filters[type] = [...this.options[type]];
@@ -801,29 +993,34 @@
                     this.filters[type] = [];
                 },
                 getCol(row, possibleKeys) {
-                    for (let key of possibleKeys) {
+                    for (const key of possibleKeys) {
                         if (row[key] !== undefined && row[key] !== null) return String(row[key]).trim();
                     }
                     return '';
                 },
                 parseDate(dateString) {
                     if (!dateString) return null;
-                    if (dateString instanceof Date) return dateString;
+                    if (dateString instanceof Date) return Number.isNaN(dateString.getTime()) ? null : dateString;
                     if (typeof dateString === 'number') {
                         return new Date(Math.round((dateString - 25569) * 86400 * 1000));
                     }
                     const s = String(dateString).trim();
+                    const isoMatch = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+                    if (isoMatch) {
+                        return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+                    }
                     const parts = s.split(/[\/\-\s]/);
-                    if (parts.length >= 3) {
-                        if (parts[2].length === 4) {
-                            return new Date(`${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`);
-                        }
-                        if (parts[0].length === 4) {
-                            return new Date(`${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`);
-                        }
+                    if (parts.length >= 3 && parts[2].length === 4) {
+                        const a = Number(parts[0]);
+                        const b = Number(parts[1]);
+                        const year = Number(parts[2]);
+                        // Prioritas format DD/MM/YYYY umum di Indonesia bila bagian pertama > 12
+                        const day = a > 12 ? a : b;
+                        const month = a > 12 ? b : a;
+                        return new Date(year, month - 1, day);
                     }
                     const d = new Date(s);
-                    return isNaN(d.getTime()) ? null : d;
+                    return Number.isNaN(d.getTime()) ? null : d;
                 },
                 formatDateString(dateString) {
                     const d = this.parseDate(dateString);
@@ -835,9 +1032,19 @@
                     return `${day} ${month} ${year}`;
                 },
                 parseNum(val) {
-                    if (typeof val === 'number') return val;
+                    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
                     if (!val) return 0;
-                    return parseFloat(val.toString().replace(/,/g, '')) || 0;
+                    const cleaned = String(val).replace(/[^\d.,-]/g, '');
+                    if (cleaned.includes(',') && cleaned.includes('.')) {
+                        return parseFloat(cleaned.replace(/,/g, '')) || 0;
+                    }
+                    if (cleaned.includes(',') && !cleaned.includes('.')) {
+                        const parts = cleaned.split(',');
+                        return parts[1].length === 3
+                            ? (parseFloat(cleaned.replace(/,/g, '')) || 0)
+                            : (parseFloat(cleaned.replace(',', '.')) || 0);
+                    }
+                    return parseFloat(cleaned) || 0;
                 },
                 formatCurrency(value) {
                     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(this.parseNum(value));
@@ -888,24 +1095,22 @@
                         return;
                     }
                     
-                    const excelData = this.filteredData.map(row => {
-                        return {
-                            'FORM_DATE': row.FORM_DATE,
-                            'DEPARTEMEN': this.getCol(row, ['DEPARTEMEN']),
-                            'KATEGORI': this.getCol(row, ['KATEGORI', 'KATEGOR']),
-                            'SUBKATEGORI': this.getCol(row, ['SUBKATEGORI']),
-                            'SALESMAN_NAME': this.getSalesmanValue(row),
-                            'ITEM_NO': row.ITEM_NO,
-                            'ITEM_NAME': row.ITEM_NAME,
-                            'ITEM_UNIT': row.ITEM_UNIT,
-                            'QTY': this.parseNum(row.QTY),
-                            'UNIT_PRICE': this.parseNum(row.UNIT_PRICE),
-                            'DISC_REMARK': this.parseNum(row.DISC_REMARK),
-                            'GROSS_AMOUNT': this.parseNum(row.GROSS_AMOUNT),
-                            'VAT_AMOUNT': this.parseNum(row.VAT_AMOUNT),
-                            'NET_AMOUNT': this.parseNum(row.NET_AMOUNT)
-                        }
-                    });
+                    const excelData = this.filteredData.map(row => ({
+                        'FORM_DATE': row.FORM_DATE,
+                        'DEPARTEMEN': this.getCol(row, ['DEPARTEMEN']),
+                        'KATEGORI': this.getCol(row, ['KATEGORI', 'KATEGOR']),
+                        'SUBKATEGORI': this.getCol(row, ['SUBKATEGORI']),
+                        'SALESMAN_NAME': this.getSalesmanValue(row),
+                        'ITEM_NO': row.ITEM_NO,
+                        'ITEM_NAME': row.ITEM_NAME,
+                        'ITEM_UNIT': row.ITEM_UNIT,
+                        'QTY': this.parseNum(row.QTY),
+                        'UNIT_PRICE': this.parseNum(row.UNIT_PRICE),
+                        'DISC_REMARK': this.parseNum(row.DISC_REMARK),
+                        'GROSS_AMOUNT': this.parseNum(row.GROSS_AMOUNT),
+                        'VAT_AMOUNT': this.parseNum(row.VAT_AMOUNT),
+                        'NET_AMOUNT': this.parseNum(row.NET_AMOUNT)
+                    }));
 
                     const ws = XLSX.utils.json_to_sheet(excelData);
                     const wb = XLSX.utils.book_new();
