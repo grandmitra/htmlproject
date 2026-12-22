@@ -44,11 +44,11 @@
     }
   </style>
 </head>
-<body class="flex flex-col h-screen overflow-hidden text-slate-800">
+<body class="flex flex-col h-dvh overflow-hidden text-slate-800">
 
   <!-- HEADER ALA MY MAPS -->
-  <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shadow-sm z-30">
-    <div class="flex items-center gap-3 min-w-0">
+  <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between shadow-sm z-30 shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
       <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
         <i class="fa-solid fa-map-location-dot text-lg"></i>
       </div>
@@ -58,49 +58,49 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2 shrink-0">
-      <button onclick="reloadData()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button onclick="reloadData()" class="px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5">
         <i class="fa-solid fa-rotate-right" id="refresh-icon"></i>
         <span class="hidden sm:inline">Refresh</span>
       </button>
-      <button onclick="toggleSidebar()" class="lg:hidden px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition flex items-center gap-1.5">
+      <button onclick="toggleSidebar()" class="lg:hidden px-2.5 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition flex items-center gap-1.5">
         <i class="fa-solid fa-layer-group"></i>
-        <span id="toggle-label">Data</span>
+        <span id="toggle-label">Split</span>
       </button>
     </div>
   </header>
 
-  <!-- MAIN WORKSPACE -->
-  <div class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+  <!-- MAIN WORKSPACE (PROPORSIONAL DI MOBILE & DESKTOP) -->
+  <div class="flex-1 min-h-0 flex flex-col lg:flex-row relative overflow-hidden">
 
-    <!-- SIDEBAR KIRI -->
-    <aside id="sidebar" class="w-full lg:w-[460px] xl:w-[520px] bg-white border-r border-slate-200 flex flex-col h-[58%] lg:h-full z-20 shadow-lg lg:shadow-none transition-all duration-300">
+    <!-- PANEL DATA / SIDEBAR -->
+    <aside id="sidebar" class="w-full lg:w-[460px] xl:w-[520px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col min-h-0 h-[54%] lg:h-full z-20 shadow-md lg:shadow-none transition-all duration-300 shrink-0">
 
       <!-- DASHBOARD SCORECARD -->
-      <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-3 gap-2">
-        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+      <div class="p-2.5 sm:p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-3 gap-2 shrink-0">
+        <div class="bg-white p-2 sm:p-2.5 rounded-xl border border-slate-200 shadow-sm">
           <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Total Data</div>
-          <div class="text-lg sm:text-xl font-bold text-slate-800 mt-0.5" id="score-total">0</div>
+          <div class="text-base sm:text-xl font-bold text-slate-800 mt-0.5" id="score-total">0</div>
         </div>
-        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="bg-white p-2 sm:p-2.5 rounded-xl border border-slate-200 shadow-sm">
           <div class="text-[10px] uppercase tracking-wider text-emerald-600 font-semibold">Titik Peta</div>
-          <div class="text-lg sm:text-xl font-bold text-emerald-600 mt-0.5" id="score-valid">0</div>
+          <div class="text-base sm:text-xl font-bold text-emerald-600 mt-0.5" id="score-valid">0</div>
         </div>
-        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="bg-white p-2 sm:p-2.5 rounded-xl border border-slate-200 shadow-sm">
           <div class="text-[10px] uppercase tracking-wider text-blue-600 font-semibold">Terfilter</div>
-          <div class="text-lg sm:text-xl font-bold text-blue-600 mt-0.5" id="score-filtered">0</div>
+          <div class="text-base sm:text-xl font-bold text-blue-600 mt-0.5" id="score-filtered">0</div>
         </div>
       </div>
 
-      <!-- SEARCH + FILTER STATUS + PAGING BY -->
-      <div class="p-3 border-b border-slate-200 bg-white space-y-2.5">
+      <!-- SEARCH + FILTER STATUS + PAGING + VIEW TOGGLE -->
+      <div class="p-2.5 sm:p-3 border-b border-slate-200 bg-white space-y-2 shrink-0">
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
           <input
             type="text"
             id="search-input"
             placeholder="Cari data apa saja..."
-            class="w-full pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+            class="w-full pl-9 pr-9 py-1.5 sm:py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
           />
           <button
             id="clear-search"
@@ -112,8 +112,8 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="flex items-center gap-1.5 flex-1 min-w-[140px]">
             <label for="status-filter" class="text-slate-600 font-medium shrink-0">Status:</label>
             <select
               id="status-filter"
@@ -124,39 +124,69 @@
             </select>
           </div>
 
-          <div class="flex items-center justify-between sm:justify-end gap-1.5 text-slate-600">
-            <span>Tampilkan:</span>
+          <div class="flex items-center gap-1 text-slate-600">
             <select id="page-size" onchange="changePageSize()" class="border border-slate-300 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
               <option value="10" selected>10</option>
               <option value="25">25</option>
               <option value="50">50</option>
               <option value="100">100</option>
             </select>
-            <span>baris</span>
+          </div>
+
+          <!-- TOGGLE CARD / TABLE VIEW -->
+          <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-slate-50 shrink-0" role="group" aria-label="Mode tampilan data">
+            <button
+              type="button"
+              id="btn-view-card"
+              onclick="setViewMode('card')"
+              class="px-2.5 py-1.5 font-medium flex items-center gap-1 transition"
+              title="Card View"
+            >
+              <i class="fa-solid fa-grip"></i>
+              <span class="hidden sm:inline">Card</span>
+            </button>
+            <button
+              type="button"
+              id="btn-view-table"
+              onclick="setViewMode('table')"
+              class="px-2.5 py-1.5 font-medium flex items-center gap-1 transition border-l border-slate-300"
+              title="Table View"
+            >
+              <i class="fa-solid fa-table-list"></i>
+              <span class="hidden sm:inline">Table</span>
+            </button>
           </div>
         </div>
 
-        <div class="flex items-center justify-between text-[11px]">
-          <span class="text-slate-400" id="coord-info">Lat/Lng: mendeteksi...</span>
-          <span class="text-slate-400" id="status-col-info">Kolom Status: mendeteksi...</span>
+        <div class="flex items-center justify-between text-[11px] gap-2">
+          <span class="text-slate-400 truncate" id="coord-info">Lat/Lng: mendeteksi...</span>
+          <span class="text-slate-400 truncate" id="status-col-info">Kolom Status: mendeteksi...</span>
         </div>
       </div>
 
-      <!-- TABEL DATA -->
-      <div class="flex-1 overflow-auto bg-white">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead class="sticky top-0 bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 z-10" id="table-head">
-          </thead>
-          <tbody id="table-body" class="divide-y divide-slate-100">
-            <tr>
-              <td class="p-6 text-center text-slate-400">Sedang memuat data...</td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- KONTEN DATA: TABLE VIEW & CARD VIEW -->
+      <div class="flex-1 min-h-0 overflow-auto bg-slate-50/70" id="data-scroll-container">
+        <!-- TABLE VIEW -->
+        <div id="table-view-wrapper" class="hidden bg-white min-h-full">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 z-10" id="table-head">
+            </thead>
+            <tbody id="table-body" class="divide-y divide-slate-100">
+              <tr>
+                <td class="p-6 text-center text-slate-400">Sedang memuat data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- CARD VIEW -->
+        <div id="card-view-wrapper" class="p-2.5 sm:p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+          <div class="p-6 text-center text-slate-400 text-xs">Sedang memuat data...</div>
+        </div>
       </div>
 
       <!-- PAGINATION FOOTER -->
-      <div class="p-2.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+      <div class="p-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs shrink-0">
         <span class="text-slate-500 text-[11px]" id="page-info">0 - 0 dari 0</span>
         <div class="flex items-center gap-1">
           <button onclick="prevPage()" id="btn-prev" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -170,8 +200,8 @@
       </div>
     </aside>
 
-    <!-- AREA PETA KANAN -->
-    <main class="flex-1 relative h-[42%] lg:h-full">
+    <!-- AREA PETA -->
+    <main id="map-panel" class="flex-1 min-h-0 relative h-[46%] lg:h-full">
       <div id="map"></div>
 
       <!-- FLOATING SWITCH LAYER -->
@@ -181,13 +211,13 @@
       </div>
 
       <!-- FLOATING BUTTON FIT BOUNDS -->
-      <button onclick="fitAllMarkers()" title="Tampilkan semua titik" class="absolute bottom-5 right-3 z-[500] w-9 h-9 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center">
+      <button onclick="fitAllMarkers()" title="Tampilkan semua titik" class="absolute bottom-4 right-3 z-[500] w-9 h-9 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center">
         <i class="fa-solid fa-crosshairs"></i>
       </button>
 
       <!-- FLOATING FORM DETAIL + PREVIEW GAMBAR -->
-      <div id="detail-card" class="hidden absolute bottom-4 left-3 right-3 sm:right-auto sm:w-[370px] max-h-[82%] bg-white rounded-xl shadow-2xl border border-slate-200 z-[600] flex flex-col overflow-hidden">
-        <div class="bg-blue-600 text-white px-4 py-3 flex items-center justify-between shrink-0">
+      <div id="detail-card" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[370px] max-h-[84%] bg-white rounded-xl shadow-2xl border border-slate-200 z-[600] flex flex-col overflow-hidden">
+        <div class="bg-blue-600 text-white px-4 py-2.5 flex items-center justify-between shrink-0">
           <div class="min-w-0 pr-2">
             <div class="text-[10px] uppercase tracking-wider text-blue-100 font-semibold">Detail Lokasi Geotag</div>
             <h2 class="font-bold text-sm truncate" id="detail-title">Detail Titik</h2>
@@ -227,6 +257,11 @@
     const RAW_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-.1vSyM_buIIFMNCREUBjP3XdOVZnf7tWY0KuX442_i9wOaw1aiEhXrVfba1TxCC9cw9Q6VpdyniaZ4gUt/pub?gid=801020626&single=true&output=csv";
     const CSV_URL = RAW_CSV_URL.replace("2PACX-.", "2PACX-");
 
+    const MOBILE_BREAKPOINT = 1024;
+    let isMobileViewport = window.innerWidth < MOBILE_BREAKPOINT;
+    let viewMode = isMobileViewport ? 'card' : 'table';
+    let userOverrodeViewMode = false;
+
     let allData = [];
     let filteredData = [];
     let headers = [];
@@ -236,6 +271,7 @@
     let currentPage = 1;
     let pageSize = 10;
     let searchTimeout = null;
+    let selectedId = null;
 
     const map = L.map('map', { zoomControl: true }).setView([-6.2, 106.8], 10);
 
@@ -251,6 +287,43 @@
 
     const markersLayer = L.layerGroup().addTo(map);
     const markerMap = new Map();
+
+    function syncViewButtons() {
+      const cardBtn = document.getElementById('btn-view-card');
+      const tableBtn = document.getElementById('btn-view-table');
+      const cardWrap = document.getElementById('card-view-wrapper');
+      const tableWrap = document.getElementById('table-view-wrapper');
+
+      if (viewMode === 'card') {
+        cardBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition bg-blue-600 text-white';
+        tableBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition border-l border-slate-300 text-slate-700 hover:bg-slate-100';
+        cardWrap.classList.remove('hidden');
+        tableWrap.classList.add('hidden');
+      } else {
+        tableBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition border-l border-slate-300 bg-blue-600 text-white';
+        cardBtn.className = 'px-2.5 py-1.5 font-medium flex items-center gap-1 transition text-slate-700 hover:bg-slate-100';
+        tableWrap.classList.remove('hidden');
+        cardWrap.classList.add('hidden');
+      }
+    }
+
+    function setViewMode(mode, isAuto = false) {
+      viewMode = mode === 'table' ? 'table' : 'card';
+      if (!isAuto) userOverrodeViewMode = true;
+      syncViewButtons();
+      renderDataView();
+    }
+
+    window.addEventListener('resize', () => {
+      const nowMobile = window.innerWidth < MOBILE_BREAKPOINT;
+      if (nowMobile !== isMobileViewport) {
+        isMobileViewport = nowMobile;
+        if (nowMobile && !userOverrodeViewMode) {
+          setViewMode('card', true);
+        }
+      }
+      map.invalidateSize();
+    });
 
     function setBaseMap(type) {
       if (type === 'street') {
@@ -279,19 +352,19 @@
       const infoEl = document.getElementById('coord-info');
       if (latKey && lngKey) {
         infoEl.textContent = `Koordinat: ${latKey} / ${lngKey}`;
-        infoEl.className = 'text-[11px] text-emerald-600 font-medium';
+        infoEl.className = 'text-[11px] text-emerald-600 font-medium truncate';
       } else {
         infoEl.textContent = 'Kolom Lat/Lng tidak ditemukan';
-        infoEl.className = 'text-[11px] text-red-500 font-medium';
+        infoEl.className = 'text-[11px] text-red-500 font-medium truncate';
       }
 
       const statusInfoEl = document.getElementById('status-col-info');
       if (statusKey) {
-        statusInfoEl.textContent = `Kolom Status: ${statusKey}`;
-        statusInfoEl.className = 'text-[11px] text-blue-600 font-medium';
+        statusInfoEl.textContent = `Status: ${statusKey}`;
+        statusInfoEl.className = 'text-[11px] text-blue-600 font-medium truncate';
       } else {
-        statusInfoEl.textContent = 'Kolom Status tidak ada';
-        statusInfoEl.className = 'text-[11px] text-slate-400';
+        statusInfoEl.textContent = 'Status: -';
+        statusInfoEl.className = 'text-[11px] text-slate-400 truncate';
       }
     }
 
@@ -409,13 +482,13 @@
         error: function(err) {
           icon.classList.remove('fa-spin');
           document.getElementById('status-text').textContent = 'Gagal memuat CSV. Periksa link / akses publik.';
-          document.getElementById('table-body').innerHTML = `
-            <tr>
-              <td class="p-6 text-center text-red-500">
-                <i class="fa-solid fa-triangle-exclamation text-xl mb-2"></i>
-                <div>Gagal mengambil data dari link Google Sheets.</div>
-              </td>
-            </tr>`;
+          const errHtml = `
+            <div class="p-6 text-center text-red-500 text-xs">
+              <i class="fa-solid fa-triangle-exclamation text-xl mb-2"></i>
+              <div>Gagal mengambil data dari link Google Sheets.</div>
+            </div>`;
+          document.getElementById('table-body').innerHTML = `<tr><td colspan="4">${errHtml}</td></tr>`;
+          document.getElementById('card-view-wrapper').innerHTML = errHtml;
           console.error(err);
         }
       });
@@ -441,7 +514,7 @@
 
       document.getElementById('score-filtered').textContent = filteredData.length.toLocaleString('id-ID');
       currentPage = 1;
-      renderTable();
+      renderDataView();
       renderMarkers();
     }
 
@@ -458,22 +531,55 @@
     function changePageSize() {
       pageSize = parseInt(document.getElementById('page-size').value, 10);
       currentPage = 1;
-      renderTable();
+      renderDataView();
     }
 
     function prevPage() {
-      if (currentPage > 1) { currentPage--; renderTable(); }
+      if (currentPage > 1) { currentPage--; renderDataView(); }
     }
 
     function nextPage() {
       const maxPage = Math.ceil(filteredData.length / pageSize) || 1;
-      if (currentPage < maxPage) { currentPage++; renderTable(); }
+      if (currentPage < maxPage) { currentPage++; renderDataView(); }
     }
 
-    function renderTable() {
+    function getDisplayCols() {
+      return headers.filter(h => h !== latKey && h !== lngKey).slice(0, 3);
+    }
+
+    function renderDataView() {
+      const displayCols = getDisplayCols();
+
+      if (filteredData.length === 0) {
+        document.getElementById('table-head').innerHTML = '';
+        document.getElementById('table-body').innerHTML = `<tr><td class="p-6 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
+        document.getElementById('card-view-wrapper').innerHTML = `<div class="col-span-full p-6 text-center text-slate-400 text-xs">Tidak ada data yang cocok.</div>`;
+        document.getElementById('page-info').textContent = '0 - 0 dari 0';
+        document.getElementById('page-num').textContent = '1';
+        document.getElementById('btn-prev').disabled = true;
+        document.getElementById('btn-next').disabled = true;
+        return;
+      }
+
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, filteredData.length);
+      const pageItems = filteredData.slice(start, end);
+
+      if (viewMode === 'table') {
+        renderTable(pageItems, displayCols);
+      } else {
+        renderCards(pageItems, displayCols);
+      }
+
+      document.getElementById('page-info').textContent = `${start + 1} - ${end} dari ${filteredData.length}`;
+      document.getElementById('page-num').textContent = `${currentPage} / ${Math.ceil(filteredData.length / pageSize) || 1}`;
+      document.getElementById('btn-prev').disabled = currentPage <= 1;
+      document.getElementById('btn-next').disabled = end >= filteredData.length;
+    }
+
+    function renderTable(pageItems, displayCols) {
       const thead = document.getElementById('table-head');
       const tbody = document.getElementById('table-body');
-      const displayCols = headers.filter(h => h !== latKey && h !== lngKey).slice(0, 3);
 
       thead.innerHTML = `
         <tr>
@@ -482,21 +588,10 @@
           <th class="px-3 py-2.5 text-center w-14">Pin</th>
         </tr>`;
 
-      if (filteredData.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${displayCols.length + 2}" class="p-6 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
-        document.getElementById('page-info').textContent = '0 - 0 dari 0';
-        document.getElementById('page-num').textContent = '1';
-        return;
-      }
-
-      const start = (currentPage - 1) * pageSize;
-      const end = Math.min(start + pageSize, filteredData.length);
-      const pageItems = filteredData.slice(start, end);
-
       tbody.innerHTML = pageItems.map(item => `
-        <tr onclick="focusItem(${item._id})" class="hover:bg-blue-50 cursor-pointer transition">
+        <tr onclick="focusItem(${item._id})" class="${selectedId === item._id ? 'bg-blue-50/90' : 'hover:bg-blue-50'} cursor-pointer transition">
           <td class="px-3 py-2.5 text-center text-slate-400 font-mono text-[10px]">${item._id}</td>
-          ${displayCols.map(c => `<td class="px-3 py-2.5 max-w-[140px] truncate" title="${escapeHtml(item._raw[c])}">${escapeHtml(item._raw[c] || '-')}</td>`).join('')}
+          ${displayCols.map(c => `<td class="px-3 py-2.5 max-w-[140px] truncate" title="${escapeAttr(item._raw[c])}">${escapeHtml(item._raw[c] || '-')}</td>`).join('')}
           <td class="px-3 py-2.5 text-center">
             ${item._valid
               ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-600"><i class="fa-solid fa-location-dot text-[11px]"></i></span>`
@@ -505,11 +600,73 @@
           </td>
         </tr>
       `).join('');
+    }
 
-      document.getElementById('page-info').textContent = `${start + 1} - ${end} dari ${filteredData.length}`;
-      document.getElementById('page-num').textContent = `${currentPage} / ${Math.ceil(filteredData.length / pageSize) || 1}`;
-      document.getElementById('btn-prev').disabled = currentPage <= 1;
-      document.getElementById('btn-next').disabled = end >= filteredData.length;
+    function renderCards(pageItems, displayCols) {
+      const wrap = document.getElementById('card-view-wrapper');
+      const primaryCol = displayCols[0];
+      const secondaryCols = displayCols.slice(1);
+
+      wrap.innerHTML = pageItems.map(item => {
+        const titleVal = primaryCol ? (item._raw[primaryCol] || `Baris #${item._id}`) : `Baris #${item._id}`;
+        const statusVal = statusKey ? String(item._raw[statusKey] ?? '').trim() : '';
+        const thumb = item._images && item._images[0];
+        const activeClass = selectedId === item._id ? 'ring-2 ring-blue-500 border-blue-400 bg-blue-50/40' : 'border-slate-200 bg-white hover:border-blue-300';
+
+        return `
+          <div onclick="focusItem(${item._id})" class="rounded-xl border ${activeClass} p-3 shadow-sm cursor-pointer transition flex gap-3 items-start">
+            ${thumb ? `
+              <div class="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
+                <img
+                  src="${escapeAttr(thumb.previewUrl)}"
+                  data-fallback="${escapeAttr(thumb.fallbackUrl)}"
+                  data-orig="${escapeAttr(thumb.originalUrl)}"
+                  alt="${escapeAttr(thumb.label)}"
+                  onerror="handleThumbError(this)"
+                  class="w-full h-full object-cover"
+                />
+              </div>
+            ` : `
+              <div class="w-10 h-10 rounded-lg ${item._valid ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-100 text-slate-400 border-slate-200'} border flex items-center justify-center shrink-0">
+                <i class="fa-solid ${item._valid ? 'fa-location-dot' : 'fa-ban'} text-sm"></i>
+              </div>
+            `}
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-semibold text-xs sm:text-sm text-slate-800 line-clamp-1">${escapeHtml(titleVal)}</h3>
+                <span class="text-[10px] font-mono text-slate-400 shrink-0">#${item._id}</span>
+              </div>
+
+              ${secondaryCols.length > 0 ? `
+                <div class="mt-1 space-y-0.5 text-[11px] text-slate-600">
+                  ${secondaryCols.map(c => `
+                    <div class="truncate"><span class="text-slate-400">${escapeHtml(c)}:</span> ${escapeHtml(item._raw[c] || '-')}</div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <div class="mt-2 flex items-center justify-between gap-2">
+                ${statusVal
+                  ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200 truncate max-w-[160px]">${escapeHtml(statusVal)}</span>`
+                  : `<span class="text-[10px] text-slate-400">${item._valid ? `${item._lat.toFixed(4)}, ${item._lng.toFixed(4)}` : 'Tanpa koordinat'}</span>`
+                }
+                <span class="text-[10px] font-semibold text-blue-600 shrink-0">Detail <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleThumbError(imgEl) {
+      if (!imgEl.dataset.triedFallback && imgEl.dataset.fallback && imgEl.dataset.fallback !== imgEl.src) {
+        imgEl.dataset.triedFallback = '1';
+        imgEl.src = imgEl.dataset.fallback;
+        return;
+      }
+      const parent = imgEl.parentElement;
+      parent.innerHTML = `<div class="w-full h-full flex items-center justify-center text-slate-400"><i class="fa-solid fa-image-slash text-sm"></i></div>`;
     }
 
     function renderMarkers() {
@@ -551,6 +708,8 @@
     function focusItem(id) {
       const item = allData.find(d => d._id === id);
       if (!item) return;
+      selectedId = id;
+      renderDataView();
       showDetail(item);
       if (item._valid) {
         map.setView([item._lat, item._lng], 16, { animate: true });
@@ -654,12 +813,29 @@
       document.getElementById('detail-card').classList.add('hidden');
     }
 
+    // Di mobile: siklus Split (54/46) -> Fokus Peta -> Kembali Split
+    let mobileLayoutState = 'split';
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
-      const isHidden = sidebar.classList.contains('hidden');
-      sidebar.classList.toggle('hidden', !isHidden);
-      document.getElementById('toggle-label').textContent = isHidden ? 'Data' : 'Peta';
-      setTimeout(() => map.invalidateSize(), 250);
+      const mapPanel = document.getElementById('map-panel');
+      const label = document.getElementById('toggle-label');
+
+      if (mobileLayoutState === 'split') {
+        sidebar.classList.add('hidden');
+        mapPanel.classList.remove('h-[46%]');
+        mapPanel.classList.add('h-full');
+        label.textContent = 'Data';
+        mobileLayoutState = 'map';
+      } else {
+        sidebar.classList.remove('hidden');
+        sidebar.classList.remove('h-full');
+        sidebar.classList.add('h-[54%]');
+        mapPanel.classList.remove('h-full');
+        mapPanel.classList.add('h-[46%]');
+        label.textContent = 'Peta';
+        mobileLayoutState = 'split';
+      }
+      setTimeout(() => map.invalidateSize(), 200);
     }
 
     function escapeHtml(text) {
@@ -672,6 +848,7 @@
       return String(text ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    syncViewButtons();
     loadCSV();
   </script>
 </body>
