@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Maps Dashboard - Geotag Viewer</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Leaflet CSS (Peta) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- PapaParse (Parser CSV) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f8f9fa;
+    }
+    #map {
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .leaflet-popup-content-wrapper {
+      display: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden text-slate-800">
+
+  <!-- HEADER ALA MY MAPS -->
+  <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shadow-sm z-30">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <i class="fa-solid fa-map-location-dot text-lg"></i>
+      </div>
+      <div class="truncate">
+        <h1 class="font-bold text-slate-800 text-sm sm:text-base truncate leading-tight">Geotag MyMaps Viewer</h1>
+        <p class="text-[11px] text-slate-500 truncate" id="status-text">Memuat data dari Google Sheets...</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="reloadData()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1.5">
+        <i class="fa-solid fa-rotate-right" id="refresh-icon"></i>
+        <span class="hidden sm:inline">Refresh</span>
+      </button>
+      <button onclick="toggleSidebar()" class="lg:hidden px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition flex items-center gap-1.5">
+        <i class="fa-solid fa-layer-group"></i>
+        <span id="toggle-label">Data</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex flex-col lg:flex-row relative overflow-hidden">
+
+    <!-- SIDEBAR KIRI -->
+    <aside id="sidebar" class="w-full lg:w-[460px] xl:w-[520px] bg-white border-r border-slate-200 flex flex-col h-[58%] lg:h-full z-20 shadow-lg lg:shadow-none transition-all duration-300">
+
+      <!-- DASHBOARD SCORECARD -->
+      <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-3 gap-2">
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Total Data</div>
+          <div class="text-lg sm:text-xl font-bold text-slate-800 mt-0.5" id="score-total">0</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-600 font-semibold">Titik Peta</div>
+          <div class="text-lg sm:text-xl font-bold text-emerald-600 mt-0.5" id="score-valid">0</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[10px] uppercase tracking-wider text-blue-600 font-semibold">Terfilter</div>
+          <div class="text-lg sm:text-xl font-bold text-blue-600 mt-0.5" id="score-filtered">0</div>
+        </div>
+      </div>
+
+      <!-- SEARCH BAR + PAGING BY -->
+      <div class="p-3 border-b border-slate-200 bg-white space-y-2.5">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input
+            type="text"
+            id="search-input"
+            placeholder="Cari data apa saja..."
+            class="w-full pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+          />
+          <button
+            id="clear-search"
+            onclick="clearSearch()"
+            title="Hapus pencarian"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center text-[10px] transition"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-600">
+          <div class="flex items-center gap-1.5">
+            <span>Tampilkan:</span>
+            <select id="page-size" onchange="changePageSize()" class="border border-slate-300 rounded-md px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span>baris</span>
+          </div>
+          <span class="text-[11px] text-slate-400" id="coord-info">Lat/Lng: mendeteksi...</span>
+        </div>
+      </div>
+
+      <!-- TABEL DATA -->
+      <div class="flex-1 overflow-auto bg-white">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200 z-10" id="table-head">
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100">
+            <tr>
+              <td class="p-6 text-center text-slate-400">Sedang memuat data...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PAGINATION FOOTER -->
+      <div class="p-2.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+        <span class="text-slate-500 text-[11px]" id="page-info">0 - 0 dari 0</span>
+        <div class="flex items-center gap-1">
+          <button onclick="prevPage()" id="btn-prev" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <span class="px-2 font-medium text-slate-700" id="page-num">1</span>
+          <button onclick="nextPage()" id="btn-next" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- AREA PETA KANAN -->
+    <main class="flex-1 relative h-[42%] lg:h-full">
+      <div id="map"></div>
+
+      <!-- FLOATING SWITCH LAYER -->
+      <div class="absolute top-3 right-3 z-[500] flex bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden text-xs">
+        <button onclick="setBaseMap('street')" id="btn-street" class="px-3 py-1.5 font-medium bg-blue-600 text-white">Peta</button>
+        <button onclick="setBaseMap('satellite')" id="btn-sat" class="px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">Satelit</button>
+      </div>
+
+      <!-- FLOATING BUTTON FIT BOUNDS -->
+      <button onclick="fitAllMarkers()" title="Tampilkan semua titik" class="absolute bottom-5 right-3 z-[500] w-9 h-9 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 shadow-md text-slate-700 flex items-center justify-center">
+        <i class="fa-solid fa-crosshairs"></i>
+      </button>
+
+      <!-- FLOATING FORM DETAIL + PREVIEW GAMBAR -->
+      <div id="detail-card" class="hidden absolute bottom-4 left-3 right-3 sm:right-auto sm:w-[370px] max-h-[82%] bg-white rounded-xl shadow-2xl border border-slate-200 z-[600] flex flex-col overflow-hidden">
+        <div class="bg-blue-600 text-white px-4 py-3 flex items-center justify-between shrink-0">
+          <div class="min-w-0 pr-2">
+            <div class="text-[10px] uppercase tracking-wider text-blue-100 font-semibold">Detail Lokasi Geotag</div>
+            <h2 class="font-bold text-sm truncate" id="detail-title">Detail Titik</h2>
+          </div>
+          <button onclick="closeDetail()" class="w-7 h-7 rounded-full hover:bg-blue-500 flex items-center justify-center transition shrink-0">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- AREA PREVIEW GAMBAR -->
+        <div id="detail-gallery" class="hidden px-3.5 pt-3 pb-1 bg-slate-50 border-b border-slate-100 shrink-0"></div>
+
+        <!-- RINCIAN KOLOM -->
+        <div class="p-3.5 overflow-y-auto space-y-2.5 text-xs flex-1" id="detail-content"></div>
+
+        <div class="p-3 border-t border-slate-100 bg-slate-50 flex items-center gap-2 shrink-0">
+          <a id="detail-gmaps-link" href="#" target="_blank" rel="noopener" class="flex-1 text-center py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-diamond-turn-right"></i> Buka di Google Maps
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- LIGHTBOX MODAL (ZOOM GAMBAR) -->
+  <div id="lightbox" onclick="closeLightbox()" class="hidden fixed inset-0 bg-black/85 z-[1000] flex items-center justify-center p-4">
+    <div class="relative max-w-4xl max-h-full flex flex-col items-center" onclick="event.stopPropagation()">
+      <button onclick="closeLightbox()" class="absolute -top-10 right-0 text-white hover:text-slate-300 text-xl">
+        <i class="fa-solid fa-xmark"></i> Tutup
+      </button>
+      <img id="lightbox-img" src="" alt="Preview Gambar" class="max-h-[82vh] max-w-full rounded-lg shadow-2xl object-contain bg-slate-900" />
+      <a id="lightbox-orig" href="#" target="_blank" rel="noopener" class="mt-3 text-xs text-blue-300 hover:underline">
+        Buka gambar asli di tab baru <i class="fa-solid fa-arrow-up-right-from-square"></i>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    const RAW_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-.1vSyM_buIIFMNCREUBjP3XdOVZnf7tWY0KuX442_i9wOaw1aiEhXrVfba1TxCC9cw9Q6VpdyniaZ4gUt/pub?gid=801020626&single=true&output=csv";
+    const CSV_URL = RAW_CSV_URL.replace("2PACX-.", "2PACX-");
+
+    let allData = [];
+    let filteredData = [];
+    let headers = [];
+    let latKey = null;
+    let lngKey = null;
+    let currentPage = 1;
+    let pageSize = 10;
+    let searchTimeout = null;
+
+    const map = L.map('map', { zoomControl: true }).setView([-6.2, 106.8], 10);
+
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 19
+    });
+
+    const markersLayer = L.layerGroup().addTo(map);
+    const markerMap = new Map();
+
+    function setBaseMap(type) {
+      if (type === 'street') {
+        map.removeLayer(satelliteLayer);
+        streetLayer.addTo(map);
+        document.getElementById('btn-street').className = 'px-3 py-1.5 font-medium bg-blue-600 text-white';
+        document.getElementById('btn-sat').className = 'px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100';
+      } else {
+        map.removeLayer(streetLayer);
+        satelliteLayer.addTo(map);
+        document.getElementById('btn-sat').className = 'px-3 py-1.5 font-medium bg-blue-600 text-white';
+        document.getElementById('btn-street').className = 'px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100';
+      }
+    }
+
+    function detectCoordKeys(cols) {
+      latKey = cols.find(k => /^(lat|latt|latit|lattit|latitude|lattitude|lintang)/i.test(k.trim())) || null;
+      lngKey = cols.find(k => /^(lng|lon|long|longit|longitude|bujur)/i.test(k.trim())) || null;
+      if (!latKey) latKey = cols.find(k => /lat/i.test(k)) || null;
+      if (!lngKey) lngKey = cols.find(k => /(lng|long|lon)/i.test(k)) || null;
+
+      const infoEl = document.getElementById('coord-info');
+      if (latKey && lngKey) {
+        infoEl.textContent = `Koordinat: ${latKey} / ${lngKey}`;
+        infoEl.className = 'text-[11px] text-emerald-600 font-medium';
+      } else {
+        infoEl.textContent = 'Kolom Lat/Lng tidak ditemukan';
+        infoEl.className = 'text-[11px] text-red-500 font-medium';
+      }
+    }
+
+    function parseCoord(val) {
+      if (val === undefined || val === null || val === '') return NaN;
+      return parseFloat(String(val).trim().replace(',', '.'));
+    }
+
+    // Ekstrak ID Google Drive jika ada
+    function extractDriveId(url) {
+      if (!url) return null;
+      const m1 = url.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+      if (m1) return m1[1];
+      const m2 = url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (m2) return m2[1];
+      return null;
+    }
+
+    // Ubah link gambar / Drive menjadi URL preview yang bisa ditampilkan di <img>
+    function resolveImageUrls(header, rawVal) {
+      if (!rawVal) return [];
+      const parts = String(rawVal)
+        .split(/[\n,;]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const results = [];
+      const isImageHeader = /(foto|gambar|image|img|photo|bukti|lampiran|pict|thumbnail|preview)/i.test(header);
+
+      for (const u of parts) {
+        if (!/^https?:\/\//i.test(u)) continue;
+
+        const driveId = extractDriveId(u);
+        if (driveId) {
+          results.push({
+            label: header,
+            previewUrl: `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`,
+            fallbackUrl: `https://lh3.googleusercontent.com/d/${driveId}=w800`,
+            originalUrl: u
+          });
+          continue;
+        }
+
+        const isImgExt = /\.(jpe?g|png|gif|webp|bmp|avif)(\?.*)?$/i.test(u) ||
+                         /(googleusercontent\.com|ibb\.co|imgur\.com|cloudinary\.com|supabase\.co\/storage)/i.test(u);
+
+        if (isImgExt || isImageHeader) {
+          results.push({
+            label: header,
+            previewUrl: u,
+            fallbackUrl: u,
+            originalUrl: u
+          });
+        }
+      }
+      return results;
+    }
+
+    function loadCSV() {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('fa-spin');
+      document.getElementById('status-text').textContent = 'Memuat data dari Google Sheets...';
+
+      Papa.parse(CSV_URL, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          icon.classList.remove('fa-spin');
+          const rows = results.data || [];
+          headers = results.meta.fields || (rows[0] ? Object.keys(rows[0]) : []);
+
+          detectCoordKeys(headers);
+
+          allData = rows.map((row, idx) => {
+            const lat = latKey ? parseCoord(row[latKey]) : NaN;
+            const lng = lngKey ? parseCoord(row[lngKey]) : NaN;
+            const isValidCoord = !isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
+            const images = [];
+            headers.forEach(h => {
+              images.push(...resolveImageUrls(h, row[h]));
+            });
+
+            return {
+              _id: idx + 1,
+              _raw: row,
+              _lat: lat,
+              _lng: lng,
+              _valid: isValidCoord,
+              _images: images
+            };
+          }).reverse();
+
+          const validCount = allData.filter(d => d._valid).length;
+          document.getElementById('score-total').textContent = allData.length.toLocaleString('id-ID');
+          document.getElementById('score-valid').textContent = validCount.toLocaleString('id-ID');
+          document.getElementById('status-text').textContent = `Terhubung • ${allData.length} baris dimuat (terbaru di atas)`;
+
+          applyFilter();
+        },
+        error: function(err) {
+          icon.classList.remove('fa-spin');
+          document.getElementById('status-text').textContent = 'Gagal memuat CSV. Periksa link / akses publik.';
+          document.getElementById('table-body').innerHTML = `
+            <tr>
+              <td class="p-6 text-center text-red-500">
+                <i class="fa-solid fa-triangle-exclamation text-xl mb-2"></i>
+                <div>Gagal mengambil data dari link Google Sheets.</div>
+              </td>
+            </tr>`;
+          console.error(err);
+        }
+      });
+    }
+
+    function reloadData() { loadCSV(); }
+
+    function applyFilter() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      document.getElementById('clear-search').classList.toggle('hidden', q === '');
+
+      filteredData = !q
+        ? [...allData]
+        : allData.filter(item => Object.values(item._raw).some(val => String(val || '').toLowerCase().includes(q)));
+
+      document.getElementById('score-filtered').textContent = filteredData.length.toLocaleString('id-ID');
+      currentPage = 1;
+      renderTable();
+      renderMarkers();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      applyFilter();
+    }
+
+    document.getElementById('search-input').addEventListener('input', () => {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(applyFilter, 200);
+    });
+
+    function changePageSize() {
+      pageSize = parseInt(document.getElementById('page-size').value, 10);
+      currentPage = 1;
+      renderTable();
+    }
+
+    function prevPage() {
+      if (currentPage > 1) { currentPage--; renderTable(); }
+    }
+
+    function nextPage() {
+      const maxPage = Math.ceil(filteredData.length / pageSize) || 1;
+      if (currentPage < maxPage) { currentPage++; renderTable(); }
+    }
+
+    function renderTable() {
+      const thead = document.getElementById('table-head');
+      const tbody = document.getElementById('table-body');
+      const displayCols = headers.filter(h => h !== latKey && h !== lngKey).slice(0, 3);
+
+      thead.innerHTML = `
+        <tr>
+          <th class="px-3 py-2.5 w-10 text-center">#</th>
+          ${displayCols.map(c => `<th class="px-3 py-2.5 whitespace-nowrap">${escapeHtml(c)}</th>`).join('')}
+          <th class="px-3 py-2.5 text-center w-14">Pin</th>
+        </tr>`;
+
+      if (filteredData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${displayCols.length + 2}" class="p-6 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
+        document.getElementById('page-info').textContent = '0 - 0 dari 0';
+        document.getElementById('page-num').textContent = '1';
+        return;
+      }
+
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, filteredData.length);
+      const pageItems = filteredData.slice(start, end);
+
+      tbody.innerHTML = pageItems.map(item => `
+        <tr onclick="focusItem(${item._id})" class="hover:bg-blue-50 cursor-pointer transition">
+          <td class="px-3 py-2.5 text-center text-slate-400 font-mono text-[10px]">${item._id}</td>
+          ${displayCols.map(c => `<td class="px-3 py-2.5 max-w-[140px] truncate" title="${escapeHtml(item._raw[c])}">${escapeHtml(item._raw[c] || '-')}</td>`).join('')}
+          <td class="px-3 py-2.5 text-center">
+            ${item._valid
+              ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-600"><i class="fa-solid fa-location-dot text-[11px]"></i></span>`
+              : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-400"><i class="fa-solid fa-ban text-[10px]"></i></span>`
+            }
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('page-info').textContent = `${start + 1} - ${end} dari ${filteredData.length}`;
+      document.getElementById('page-num').textContent = `${currentPage} / ${Math.ceil(filteredData.length / pageSize) || 1}`;
+      document.getElementById('btn-prev').disabled = currentPage <= 1;
+      document.getElementById('btn-next').disabled = end >= filteredData.length;
+    }
+
+    function renderMarkers() {
+      markersLayer.clearLayers();
+      markerMap.clear();
+      const bounds = [];
+
+      filteredData.forEach(item => {
+        if (!item._valid) return;
+        const marker = L.circleMarker([item._lat, item._lng], {
+          radius: 7,
+          fillColor: '#2563eb',
+          color: '#ffffff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.9
+        });
+
+        marker.on('click', () => {
+          showDetail(item);
+          map.setView([item._lat, item._lng], Math.max(map.getZoom(), 15), { animate: true });
+        });
+
+        marker.addTo(markersLayer);
+        markerMap.set(item._id, marker);
+        bounds.push([item._lat, item._lng]);
+      });
+
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+      }
+    }
+
+    function fitAllMarkers() {
+      const bounds = filteredData.filter(d => d._valid).map(d => [d._lat, d._lng]);
+      if (bounds.length > 0) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+    }
+
+    function focusItem(id) {
+      const item = allData.find(d => d._id === id);
+      if (!item) return;
+      showDetail(item);
+      if (item._valid) {
+        map.setView([item._lat, item._lng], 16, { animate: true });
+        const marker = markerMap.get(id);
+        if (marker) {
+          marker.setStyle({ fillColor: '#ef4444', radius: 10 });
+          setTimeout(() => marker.setStyle({ fillColor: '#2563eb', radius: 7 }), 1500);
+        }
+      }
+    }
+
+    function showDetail(item) {
+      const card = document.getElementById('detail-card');
+      const titleEl = document.getElementById('detail-title');
+      const galleryEl = document.getElementById('detail-gallery');
+      const contentEl = document.getElementById('detail-content');
+      const linkEl = document.getElementById('detail-gmaps-link');
+
+      const firstTextCol = headers.find(h => h !== latKey && h !== lngKey && item._raw[h] && !/^https?:\/\//i.test(item._raw[h]));
+      titleEl.textContent = firstTextCol ? item._raw[firstTextCol] : `Baris #${item._id}`;
+
+      // Render Preview Gambar
+      if (item._images && item._images.length > 0) {
+        galleryEl.classList.remove('hidden');
+        galleryEl.innerHTML = `
+          <div class="flex gap-2 overflow-x-auto pb-1.5">
+            ${item._images.map((img, i) => `
+              <div class="relative shrink-0 w-36 h-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 group">
+                <img
+                  src="${escapeAttr(img.previewUrl)}"
+                  data-fallback="${escapeAttr(img.fallbackUrl)}"
+                  data-orig="${escapeAttr(img.originalUrl)}"
+                  alt="${escapeAttr(img.label)}"
+                  onclick="openLightbox(this.src, this.dataset.orig)"
+                  onerror="handleImgError(this)"
+                  class="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition"
+                />
+                <span class="absolute bottom-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded">${escapeHtml(img.label)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        galleryEl.classList.add('hidden');
+        galleryEl.innerHTML = '';
+      }
+
+      contentEl.innerHTML = headers.map(h => {
+        const val = item._raw[h] || '-';
+        const isUrl = /^https?:\/\//i.test(String(val).trim());
+        return `
+          <div class="border-b border-slate-100 pb-1.5 last:border-0">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">${escapeHtml(h)}</div>
+            <div class="text-slate-800 break-words mt-0.5">
+              ${isUrl
+                ? `<a href="${escapeAttr(val)}" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all">${escapeHtml(val)}</a>`
+                : escapeHtml(val)
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (item._valid) {
+        linkEl.href = `https://www.google.com/maps?q=${item._lat},${item._lng}`;
+        linkEl.classList.remove('hidden');
+      } else {
+        linkEl.classList.add('hidden');
+      }
+
+      card.classList.remove('hidden');
+    }
+
+    function handleImgError(imgEl) {
+      if (!imgEl.dataset.triedFallback && imgEl.dataset.fallback && imgEl.dataset.fallback !== imgEl.src) {
+        imgEl.dataset.triedFallback = '1';
+        imgEl.src = imgEl.dataset.fallback;
+        return;
+      }
+      const parent = imgEl.parentElement;
+      const orig = imgEl.dataset.orig || '#';
+      parent.innerHTML = `
+        <a href="${escapeAttr(orig)}" target="_blank" rel="noopener" class="w-full h-full flex flex-col items-center justify-center text-[10px] text-slate-500 p-2 text-center hover:bg-slate-200">
+          <i class="fa-solid fa-image-slash text-base mb-1 text-slate-400"></i>
+          <span>Preview diblokir, buka link</span>
+        </a>
+      `;
+    }
+
+    function openLightbox(src, origUrl) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-orig').href = origUrl || src;
+      document.getElementById('lightbox').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.add('hidden');
+      document.getElementById('lightbox-img').src = '';
+    }
+
+    function closeDetail() {
+      document.getElementById('detail-card').classList.add('hidden');
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const isHidden = sidebar.classList.contains('hidden');
+      sidebar.classList.toggle('hidden', !isHidden);
+      document.getElementById('toggle-label').textContent = isHidden ? 'Data' : 'Peta';
+      setTimeout(() => map.invalidateSize(), 250);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text == null ? '' : String(text);
+      return div.innerHTML;
+    }
+
+    function escapeAttr(text) {
+      return String(text ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    loadCSV();
+  </script>
+</body>
+</html>
