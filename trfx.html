@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Analitik Traffic & Omset Ritel</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PapaParse untuk CSV Google Sheets -->
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .chart-container {
+            position: relative;
+            height: 340px;
+            width: 100%;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-700 transition-all"></div>
+
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Dashboard Analitik Traffic & Omset</h1>
+                    <p class="text-xs text-slate-500 flex items-center gap-2">
+                        <span id="liveDot" class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="dataStatusText">Menghubungkan ke Google Sheets...</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="fetchGoogleSheetData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    Refresh Data
+                </button>
+                <button onclick="exportFilteredCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    Export CSV
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+        <!-- Filter Bar -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+                <!-- Rentang Tanggal & Target Harian -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end flex-1">
+                    <div>
+                        <label for="startDate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Dari Tanggal</label>
+                        <input type="date" id="startDate" value="2026-12-01" class="w-full text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="endDate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Sampai Tanggal</label>
+                        <input type="date" id="endDate" value="2026-12-25" class="w-full text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="dailyTargetInput" class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            <span>Target Omset / Hari (Rp)</span>
+                            <span class="text-[10px] font-semibold text-emerald-600 normal-case">Tersimpan Otomatis</span>
+                        </label>
+                        <input type="number" id="dailyTargetInput" value="150000000" step="1000000" onchange="handleTargetChange()" class="w-full text-xs font-bold bg-emerald-50/60 border border-emerald-300 rounded-xl px-3 py-2.5 text-emerald-900 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="applyCustomDateFilter()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+                        <i data-lucide="filter" class="w-4 h-4"></i>
+                        Terapkan
+                    </button>
+                </div>
+
+                <!-- Preset Filter -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="setQuickFilter('today', this)" class="preset-btn px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">Hari Ini</button>
+                    <button onclick="setQuickFilter('week', this)" class="preset-btn px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">Minggu Ini</button>
+                    <button onclick="setQuickFilter('month', this)" data-preset="month" class="preset-btn px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white border border-indigo-600 transition">Bulan Ini (MTD)</button>
+                    <button onclick="setQuickFilter('3months', this)" class="preset-btn px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">3 Bulan</button>
+                    <button onclick="setQuickFilter('semester', this)" class="preset-btn px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">Semester</button>
+                    <button onclick="setQuickFilter('year', this)" class="preset-btn px-3 py-2 text-xs font-semibold rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">Tahun Ini</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6 Scorecards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+                    <span>Total Trfx</span>
+                    <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>
+                </div>
+                <div id="scTraffic" class="text-2xl font-extrabold text-slate-900">0</div>
+                <p class="text-[11px] text-slate-400 mt-1">Akumulasi kunjungan</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+                    <span>Invoice</span>
+                    <i data-lucide="receipt" class="w-4 h-4 text-sky-600"></i>
+                </div>
+                <div id="scInvoice" class="text-2xl font-extrabold text-slate-900">0</div>
+                <p class="text-[11px] text-slate-400 mt-1">Total transaksi berhasil</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+                    <span>Omset & Target</span>
+                    <i data-lucide="wallet" class="w-4 h-4 text-emerald-600"></i>
+                </div>
+                <div id="scOmset" class="text-lg font-extrabold text-emerald-600 truncate">Rp 0</div>
+                <p id="scPeriodTargetFormula" class="text-[11px] text-slate-500 mt-1 truncate">Target: 0 hr × Rp 150 jt</p>
+                <p id="scPeriodAchDiff" class="text-[11px] font-bold text-rose-600 mt-0.5 truncate">Ach: 0% | Diff: Rp 0</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+                    <span>Conversi</span>
+                    <i data-lucide="percent" class="w-4 h-4 text-amber-600"></i>
+                </div>
+                <div id="scConversi" class="text-2xl font-extrabold text-amber-600">0%</div>
+                <p class="text-[11px] text-slate-400 mt-1">Rata-rata konversi</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+                    <span>Basket Size</span>
+                    <i data-lucide="shopping-bag" class="w-4 h-4 text-purple-600"></i>
+                </div>
+                <div id="scBasket" class="text-xl font-extrabold text-purple-700 truncate">Rp 0</div>
+                <p class="text-[11px] text-slate-400 mt-1">Rata-rata nilai / invoice</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+                    <span>Rata-rata Harian</span>
+                    <i data-lucide="calendar-check" class="w-4 h-4 text-rose-600"></i>
+                </div>
+                <div id="scAvgDailyOmset" class="text-lg font-extrabold text-slate-900 truncate">Rp 0</div>
+                <p id="scAvgDailyTraffic" class="text-[11px] text-slate-400 mt-1">0 trfx / hari</p>
+                <p id="scLandedOmset" class="text-[11px] font-bold text-indigo-600 mt-0.5 truncate">Landed (31 hr): Rp 0</p>
+            </div>
+        </section>
+
+        <!-- Charts Section -->
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <!-- Hourly Chart -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Grafik Hourly (08:00 - 20:00)</h2>
+                        <p class="text-xs text-slate-500">Distribusi trafik & estimasi performa per jam</p>
+                    </div>
+                    <select id="hourlyMetricSelect" onchange="updateHourlyChart()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="traffic">Total Traffic</option>
+                        <option value="omset">Estimasi Omset (Rp)</option>
+                        <option value="compare">Traffic vs Est. Invoice</option>
+                    </select>
+                </div>
+                <div class="chart-container">
+                    <canvas id="hourlyChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Periodic Chart (Daily, Weekly, Monthly, Quarterly, Yearly) -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Grafik Tren Periodik</h2>
+                        <p class="text-xs text-slate-500">Agregasi performa berdasarkan periode & tipe grafik</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="periodChartType" onchange="updatePeriodicChart()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="line" selected>Line Smooth Eksponensial</option>
+                            <option value="bar">Bar Chart</option>
+                        </select>
+                        <select id="periodGranularity" onchange="updatePeriodicChart()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="daily">Daily</option>
+                            <option value="weekly" selected>Weekly</option>
+                            <option value="monthly">Monthly</option>
+                            <option value="quarterly">Quarterly</option>
+                            <option value="yearly">Yearly</option>
+                        </select>
+                        <!-- Multi-Choice Metric Selector -->
+                        <div class="relative" id="periodMetricDropdownWrapper">
+                            <button type="button" onclick="togglePeriodMetricDropdown()" class="inline-flex items-center justify-between gap-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 focus:ring-2 focus:ring-indigo-500 transition">
+                                <span id="periodMetricBtnLabel">Omset (Rp), TotalTrfx</span>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500"></i>
+                            </button>
+                            <div id="periodMetricDropdownMenu" class="hidden absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1">
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="omset" checked onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-indigo-600 focus:ring-indigo-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                                    <span>Omset (Rp)</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="traffic" checked onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-sky-600 focus:ring-sky-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+                                    <span>TotalTrfx</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="invoice" onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-emerald-600 focus:ring-emerald-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                    <span>Invoice</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="conversi" onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-amber-500 focus:ring-amber-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                    <span>Conversi (%)</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="basketSize" onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-purple-600 focus:ring-purple-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>
+                                    <span>Basket Size (Rp)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="periodicChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Analisa Korelasi & Strategi Standby Sales -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Peak Hours Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div class="flex items-center gap-2 text-indigo-600 font-bold text-sm">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <span>Strategi Standby Peak Hours</span>
+                </div>
+                <div id="peakHoursDisplay" class="text-2xl font-extrabold text-slate-900">-</div>
+                <p id="peakHoursAction" class="text-xs text-slate-600 leading-relaxed">Menghitung jam sibuk...</p>
+            </div>
+
+            <!-- Peak Day Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div class="flex items-center gap-2 text-emerald-600 font-bold text-sm">
+                    <i data-lucide="calendar-star" class="w-4 h-4"></i>
+                    <span>Strategi Standby Peak Day</span>
+                </div>
+                <div id="peakDayDisplay" class="text-2xl font-extrabold text-slate-900">-</div>
+                <p id="peakDayAction" class="text-xs text-slate-600 leading-relaxed">Menghitung hari ramai...</p>
+            </div>
+
+            <!-- Correlation Diagnosis Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div class="flex items-center gap-2 text-amber-600 font-bold text-sm">
+                    <i data-lucide="activity" class="w-4 h-4"></i>
+                    <span>Analisa Korelasi & Solusi</span>
+                </div>
+                <div id="correlationStatusBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">Menganalisa...</div>
+                <p id="correlationDiagnosisText" class="text-xs text-slate-600 leading-relaxed">Membandingkan pergerakan TotalTrfx, invoice, omset, conversi, dan basket size.</p>
+            </div>
+        </section>
+
+        <!-- Data Table & Card View -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Rincian Data Harian (<span id="totalRecordsCount">0</span> baris)</h2>
+                    <p class="text-xs text-slate-500">Beralih antara Table View dan Card View dengan pagination</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Search -->
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input id="tableSearchInput" type="text" oninput="handleSearchAndPage()" placeholder="Cari tanggal, hari, jam..." class="text-xs font-medium bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <!-- Rows per page -->
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs text-slate-500">Show:</span>
+                        <select id="pageSizeSelect" onchange="handleSearchAndPage()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+
+                    <!-- Toggle View Mode: Table View vs Card View -->
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                        <button id="btnTableView" onclick="switchViewMode('table')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-indigo-600 shadow-sm transition">
+                            <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                            Table View
+                        </button>
+                        <button id="btnCardView" onclick="switchViewMode('card')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+                            <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                            Card View
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABLE VIEW CONTAINER -->
+            <div id="tableViewContainer" class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3.5 px-4 cursor-pointer hover:text-indigo-600" onclick="sortTable('timestamp')">Tanggal ↕</th>
+                            <th class="py-3.5 px-4">Hari</th>
+                            <th class="py-3.5 px-4 cursor-pointer hover:text-indigo-600" onclick="sortTable('peakHour')">Peak Hour ↕</th>
+                            <th class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-600" onclick="sortTable('traffic')">Total Trfx ↕</th>
+                            <th class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-600" onclick="sortTable('invoice')">Invoice ↕</th>
+                            <th class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-600" onclick="sortTable('conversi')">Conversi ↕</th>
+                            <th class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-600" onclick="sortTable('omset')">Omset ↕</th>
+                            <th class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-600" onclick="sortTable('achievementPct')">Ach (%) ↕</th>
+                            <th class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-600" onclick="sortTable('targetDiff')">Selisih / Def ↕</th>
+                            <th class="py-3.5 px-4 text-right cursor-pointer hover:text-indigo-600" onclick="sortTable('basketSize')">Basket Size ↕</th>
+                            <th class="py-3.5 px-4 text-center">Status Performa</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+
+            <!-- CARD VIEW CONTAINER -->
+            <div id="cardViewContainer" class="hidden p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 bg-slate-50/40"></div>
+
+            <!-- Pagination Footer -->
+            <div class="px-4 sm:px-5 py-3.5 border-t border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs text-slate-500">
+                    Menampilkan <span id="pageStartIdx" class="font-bold text-slate-800">0</span> - <span id="pageEndIdx" class="font-bold text-slate-800">0</span> dari <span id="pageTotalIdx" class="font-bold text-slate-800">0</span> data
+                </div>
+                <div id="paginationControls" class="flex items-center gap-1.5 flex-wrap"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSlZH0cnwB28kGhmhoFpcQN1fLYa3yK7SIyPERAYgbEppvsiIB7sFYnSiPQi6tdVmCGSJbTfMgh0iBG/pub?gid=1080201507&single=true&output=csv";
+        const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const STORAGE_KEYS = {
+            DAILY_TARGET: "ritel_dashboard_daily_target_v1",
+            START_DATE: "ritel_dashboard_start_date_v1",
+            END_DATE: "ritel_dashboard_end_date_v1",
+            VIEW_MODE: "ritel_dashboard_view_mode_v1",
+            PAGE_SIZE: "ritel_dashboard_page_size_v1"
+        };
+
+        let rawData = [];
+        let filteredData = [];
+        let displayedData = [];
+
+        let currentPage = 1;
+        let pageSize = 10;
+        let sortColumn = "timestamp";
+        let sortAscending = false;
+        let currentViewMode = "table";
+
+        let hourlyChartInstance = null;
+        let periodicChartInstance = null;
+
+        function saveToLocalStorage(key, value) {
+            try {
+                localStorage.setItem(key, String(value));
+            } catch (e) {
+                console.warn("LocalStorage tidak tersedia:", e);
+            }
+        }
+
+        function loadFromLocalStorage(key, fallback = null) {
+            try {
+                const val = localStorage.getItem(key);
+                return val !== null ? val : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        function initPreferencesFromStorage() {
+            const savedTarget = loadFromLocalStorage(STORAGE_KEYS.DAILY_TARGET);
+            if (savedTarget && !isNaN(Number(savedTarget)) && Number(savedTarget) > 0) {
+                document.getElementById("dailyTargetInput").value = savedTarget;
+            }
+
+            // Default filter MTD bulan berjalan (tanggal 1 bulan ini s/d hari ini)
+            const now = new Date();
+            const defaultMtdStart = formatDateYYYYMMDD(new Date(now.getFullYear(), now.getMonth(), 1));
+            const defaultMtdEnd = formatDateYYYYMMDD(now);
+            document.getElementById("startDate").value = defaultMtdStart;
+            document.getElementById("endDate").value = defaultMtdEnd;
+
+            const savedPageSize = loadFromLocalStorage(STORAGE_KEYS.PAGE_SIZE);
+            if (savedPageSize) {
+                pageSize = parseInt(savedPageSize, 10) || 10;
+                document.getElementById("pageSizeSelect").value = String(pageSize);
+            }
+
+            const savedViewMode = loadFromLocalStorage(STORAGE_KEYS.VIEW_MODE);
+            if (savedViewMode === "card" || savedViewMode === "table") {
+                switchViewMode(savedViewMode, false);
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById("toast");
+            toast.innerText = msg;
+            toast.classList.remove("hidden");
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 3500);
+        }
+
+        function formatNumber(val) {
+            return new Intl.NumberFormat("id-ID").format(Math.round(Number(val) || 0));
+        }
+
+        function formatRupiah(val) {
+            return new Intl.NumberFormat("id-ID", {
+                style: "currency",
+                currency: "IDR",
+                maximumFractionDigits: 0
+            }).format(Number(val) || 0);
+        }
+
+        function formatSignedRupiah(val) {
+            const num = Math.round(Number(val) || 0);
+            const prefix = num > 0 ? "+" : (num < 0 ? "-" : "");
+            return `${prefix}${formatRupiah(Math.abs(num))}`;
+        }
+
+        /**
+         * Fungsi Generalisir Perhitungan Target, Achievement (%), dan Selisih (Deficit/Surplus)
+         * @param {number} actualOmset - Omset aktual per hari atau akumulasi periode
+         * @param {number} targetOmset - Target omset (harian atau akumulasi hari * target harian)
+         * @returns {{ target: number, achievementPct: number, diff: number, isAchieved: boolean }}
+         */
+        function calculateTargetPerformance(actualOmset, targetOmset = getDailyTarget()) {
+            const safeTarget = targetOmset > 0 ? targetOmset : 150000000;
+            const achievementPct = (actualOmset / safeTarget) * 100;
+            const diff = actualOmset - safeTarget;
+            return {
+                target: safeTarget,
+                achievementPct,
+                diff,
+                isAchieved: diff >= 0
+            };
+        }
+
+        function getDailyTarget() {
+            const el = document.getElementById("dailyTargetInput");
+            const val = el ? parseFloat(el.value) : 150000000;
+            return !isNaN(val) && val > 0 ? val : 150000000;
+        }
+
+        function handleTargetChange() {
+            const target = getDailyTarget();
+            saveToLocalStorage(STORAGE_KEYS.DAILY_TARGET, target);
+            rawData.forEach(item => {
+                const perf = calculateTargetPerformance(item.omset, target);
+                item.achievementPct = perf.achievementPct;
+                item.targetDiff = perf.diff;
+            });
+            updateScorecards();
+            handleSearchAndPage();
+            showToast(`Target harian (${formatRupiah(target)}) disimpan ke Local Storage`);
+        }
+
+        function formatDateYYYYMMDD(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, "0");
+            const d = String(date.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatDateDDMMYYYY(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, "0");
+            const d = String(date.getDate()).padStart(2, "0");
+            return `${d}/${m}/${y}`;
+        }
+
+        function parseCleanNumber(val) {
+            if (val === null || val === undefined || val === "") return 0;
+            if (typeof val === "number") return val;
+            let str = String(val).trim();
+            str = str.replace(/Rp\.?\s?/gi, "").replace(/%/g, "").replace(/\s+/g, "").trim();
+            if (!str || str === "-") return 0;
+
+            if (str.includes(".") && str.includes(",")) {
+                str = str.replace(/\./g, "").replace(",", ".");
+            } else if (str.includes(".")) {
+                const parts = str.split(".");
+                if (parts.length > 2 || parts[parts.length - 1].length === 3) {
+                    str = str.replace(/\./g, "");
+                }
+            } else if (str.includes(",")) {
+                const parts = str.split(",");
+                if (parts.length > 2 || parts[parts.length - 1].length === 3) {
+                    str = str.replace(/,/g, "");
+                } else {
+                    str = str.replace(",", ".");
+                }
+            }
+            const num = parseFloat(str);
+            return isNaN(num) ? 0 : num;
+        }
+
+        function parseFlexibleDate(val) {
+            if (!val) return null;
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                const [y, m, d] = s.split("-").map(Number);
+                return new Date(y, m - 1, d);
+            }
+            if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) {
+                const [d, m, y] = s.split("/").map(Number);
+                return new Date(y, m - 1, d);
+            }
+            const parsed = new Date(s);
+            return isNaN(parsed.getTime()) ? null : parsed;
+        }
+
+        async function fetchGoogleSheetData(isManual = false) {
+            try {
+                document.getElementById("dataStatusText").innerText = "Mengambil data CSV...";
+                const urlWithCacheBust = `${CSV_URL}&_t=${Date.now()}`;
+                const response = await fetch(urlWithCacheBust);
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                const csvText = await response.text();
+
+                Papa.parse(csvText, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function (results) {
+                        processRawCSV(results.data);
+                        if (isManual) showToast("Data berhasil diperbarui dari Google Sheets.");
+                    },
+                    error: function () {
+                        generateFallbackMockData();
+                        showToast("Gagal parse CSV, menggunakan data sampel.");
+                    }
+                });
+            } catch (err) {
+                console.warn("Fetch error:", err);
+                document.getElementById("liveDot").classList.replace("bg-emerald-500", "bg-amber-500");
+                document.getElementById("dataStatusText").innerText = "Mode Offline / Sampel Data";
+                generateFallbackMockData();
+                if (isManual) showToast("Tidak dapat terhubung ke Google Sheets, memakai data sampel.");
+            }
+        }
+
+        function processRawCSV(rows) {
+            if (!rows || rows.length === 0) {
+                generateFallbackMockData();
+                return;
+            }
+
+            const sampleKeys = Object.keys(rows[0]);
+            const HOUR_COLUMNS = ["8:00", "9:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+
+            const findExactOrPartialCol = (exactNames, partialKeywords) => {
+                const exact = sampleKeys.find(k => exactNames.some(ex => k.trim().toLowerCase() === ex.toLowerCase()));
+                if (exact) return exact;
+                return sampleKeys.find(k => partialKeywords.some(kw => k.trim().toLowerCase().includes(kw.toLowerCase()))) || null;
+            };
+
+            const dateCol = findExactOrPartialCol(["Tanggal", "Date"], ["tanggal", "date"]);
+            const petugasCol = findExactOrPartialCol(["Nama Petugas", "Petugas"], ["petugas", "staff", "sales"]);
+            const trfxCol = findExactOrPartialCol(["TotalTrfx", "Total Traffic"], ["totaltrfx", "traffic", "trfx"]);
+            const invCol = findExactOrPartialCol(["invoice", "Invoice"], ["invoice", "inv"]);
+            const omsetCol = findExactOrPartialCol(["omset", "Omset", "omzet"], ["omset", "omzet", "revenue"]);
+            const convCol = findExactOrPartialCol(["conversi", "Conversi", "konversi"], ["conversi", "konversi"]);
+            const basketCol = findExactOrPartialCol(["basket Size", "Basket Size", "basket_size"], ["basket"]);
+
+            rawData = [];
+
+            rows.forEach((row, index) => {
+                const parsedDate = parseFlexibleDate(dateCol ? row[dateCol] : null);
+                if (!parsedDate) return;
+
+                const hourlyBreakdown = {};
+                let sumHourlyTrfx = 0;
+                let maxHourVal = -1;
+                let peakHourLabel = "-";
+
+                HOUR_COLUMNS.forEach(hCol => {
+                    const actualKey = sampleKeys.find(k => k.trim() === hCol || k.trim() === hCol.padStart(5, "0"));
+                    const val = actualKey ? parseCleanNumber(row[actualKey]) : 0;
+                    const normalizedHour = hCol.padStart(5, "0");
+                    hourlyBreakdown[normalizedHour] = val;
+                    sumHourlyTrfx += val;
+                    if (val > maxHourVal && val > 0) {
+                        maxHourVal = val;
+                        peakHourLabel = `${normalizedHour} (${val})`;
+                    }
+                });
+
+                const csvTraffic = trfxCol ? parseCleanNumber(row[trfxCol]) : 0;
+                const traffic = csvTraffic > 0 ? csvTraffic : sumHourlyTrfx;
+                const invoice = invCol ? parseCleanNumber(row[invCol]) : 0;
+                const omset = omsetCol ? parseCleanNumber(row[omsetCol]) : 0;
+
+                const csvConv = convCol ? parseCleanNumber(row[convCol]) : 0;
+                const conversi = csvConv > 0 ? csvConv : (traffic > 0 ? (invoice / traffic) * 100 : 0);
+
+                const csvBasket = basketCol ? parseCleanNumber(row[basketCol]) : 0;
+                const basketSize = csvBasket > 0 ? csvBasket : (invoice > 0 ? (omset / invoice) : 0);
+                const targetPerf = calculateTargetPerformance(omset);
+
+                rawData.push({
+                    id: index + 1,
+                    dateObj: parsedDate,
+                    dateISO: formatDateYYYYMMDD(parsedDate),
+                    dateStr: formatDateDDMMYYYY(parsedDate),
+                    dayName: DAY_NAMES[parsedDate.getDay()],
+                    dayIndex: parsedDate.getDay(),
+                    petugas: petugasCol && row[petugasCol] ? String(row[petugasCol]).trim() : "ADMIN",
+                    hourlyBreakdown,
+                    peakHour: peakHourLabel,
+                    traffic,
+                    invoice,
+                    omset,
+                    achievementPct: targetPerf.achievementPct,
+                    targetDiff: targetPerf.diff,
+                    conversi,
+                    basketSize,
+                    timestamp: parsedDate.getTime()
+                });
+            });
+
+            if (rawData.length === 0) {
+                generateFallbackMockData();
+                return;
+            }
+
+            rawData.sort((a, b) => a.timestamp - b.timestamp);
+            document.getElementById("liveDot").classList.replace("bg-amber-500", "bg-emerald-500");
+            document.getElementById("dataStatusText").innerText = `${rawData.length} hari data aktif`;
+
+            // Terapkan default filter MTD otomatis berdasarkan data terbaru tiap bulannya
+            const monthPresetBtn = document.querySelector('.preset-btn[data-preset="month"]');
+            setQuickFilter("month", monthPresetBtn);
+        }
+
+        function generateFallbackMockData() {
+            rawData = [];
+            const sampleRows = [
+                { tgl: "2025-06-01", h: {"08:00":0,"09:00":14,"10:00":6,"11:00":11,"12:00":11,"13:00":8,"14:00":7,"15:00":9,"16:00":8,"17:00":10,"18:00":7,"19:00":5,"20:00":9}, trfx: 105, inv: 63, omset: 34173263, conv: 60, basket: 542433 },
+                { tgl: "2025-06-02", h: {"08:00":4,"09:00":5,"10:00":8,"11:00":10,"12:00":16,"13:00":9,"14:00":11,"15:00":11,"16:00":9,"17:00":4,"18:00":9,"19:00":3,"20:00":0}, trfx: 99, inv: 78, omset: 60186114, conv: 80, basket: 771617 },
+                { tgl: "2025-06-03", h: {"08:00":4,"09:00":8,"10:00":5,"11:00":10,"12:00":3,"13:00":11,"14:00":16,"15:00":10,"16:00":11,"17:00":11,"18:00":6,"19:00":6,"20:00":10}, trfx: 111, inv: 112, omset: 299577642, conv: 100, basket: 2674800 },
+                { tgl: "2025-06-04", h: {"08:00":7,"09:00":6,"10:00":8,"11:00":4,"12:00":10,"13:00":14,"14:00":8,"15:00":9,"16:00":10,"17:00":7,"18:00":5,"19:00":6,"20:00":7}, trfx: 101, inv: 89, omset: 72966678, conv: 90, basket: 819850 },
+                { tgl: "2025-06-05", h: {"08:00":2,"09:00":5,"10:00":8,"11:00":3,"12:00":3,"13:00":7,"14:00":10,"15:00":4,"16:00":15,"17:00":0,"18:00":3,"19:00":0,"20:00":0}, trfx: 60, inv: 106, omset: 85628787, conv: 180, basket: 807819 },
+                { tgl: "2025-06-06", h: {"08:00":0,"09:00":0,"10:00":0,"11:00":0,"12:00":4,"13:00":11,"14:00":0,"15:00":25,"16:00":6,"17:00":13,"18:00":0,"19:00":0,"20:00":0}, trfx: 59, inv: 101, omset: 72420421, conv: 170, basket: 717034 }
+            ];
+
+            sampleRows.forEach((s, idx) => {
+                const d = parseFlexibleDate(s.tgl);
+                let maxH = -1, peakL = "-";
+                Object.entries(s.h).forEach(([hr, val]) => {
+                    if (val > maxH) { maxH = val; peakL = `${hr} (${val})`; }
+                });
+                const targetPerf = calculateTargetPerformance(s.omset);
+                rawData.push({
+                    id: idx + 1,
+                    dateObj: d,
+                    dateISO: formatDateYYYYMMDD(d),
+                    dateStr: formatDateDDMMYYYY(d),
+                    dayName: DAY_NAMES[d.getDay()],
+                    dayIndex: d.getDay(),
+                    petugas: "ADMIN",
+                    hourlyBreakdown: s.h,
+                    peakHour: peakL,
+                    traffic: s.trfx,
+                    invoice: s.inv,
+                    omset: s.omset,
+                    achievementPct: targetPerf.achievementPct,
+                    targetDiff: targetPerf.diff,
+                    conversi: s.conv,
+                    basketSize: s.basket,
+                    timestamp: d.getTime()
+                });
+            });
+            const monthPresetBtn = document.querySelector('.preset-btn[data-preset="month"]');
+            setQuickFilter("month", monthPresetBtn);
+        }
+
+        function applyCustomDateFilter() {
+            const startVal = document.getElementById("startDate").value;
+            const endVal = document.getElementById("endDate").value;
+
+            if (!startVal || !endVal) {
+                showToast("Silakan pilih tanggal mulai dan tanggal akhir.");
+                return;
+            }
+
+            saveToLocalStorage(STORAGE_KEYS.START_DATE, startVal);
+            saveToLocalStorage(STORAGE_KEYS.END_DATE, endVal);
+
+            filteredData = rawData.filter(item => item.dateISO >= startVal && item.dateISO <= endVal);
+
+            if (filteredData.length === 0 && rawData.length > 0) {
+                const minDate = rawData[0].dateISO;
+                const maxDate = rawData[rawData.length - 1].dateISO;
+                document.getElementById("startDate").value = minDate;
+                document.getElementById("endDate").value = maxDate;
+                saveToLocalStorage(STORAGE_KEYS.START_DATE, minDate);
+                saveToLocalStorage(STORAGE_KEYS.END_DATE, maxDate);
+                filteredData = [...rawData];
+                showToast(`Rentang tanggal disesuaikan otomatis dengan data CSV (${formatDateDDMMYYYY(rawData[0].dateObj)} - ${formatDateDDMMYYYY(rawData[rawData.length - 1].dateObj)})`);
+            }
+
+            currentPage = 1;
+            updateDashboard();
+        }
+
+        function setQuickFilter(type, btnElement) {
+            document.querySelectorAll(".preset-btn").forEach(b => {
+                b.classList.remove("bg-indigo-600", "text-white", "border-indigo-600");
+                b.classList.add("bg-slate-50", "text-slate-700", "border-slate-200");
+            });
+            if (btnElement) {
+                btnElement.classList.remove("bg-slate-50", "text-slate-700", "border-slate-200");
+                btnElement.classList.add("bg-indigo-600", "text-white", "border-indigo-600");
+            }
+
+            const refDate = rawData.length > 0 ? new Date(rawData[rawData.length - 1].dateObj) : new Date();
+            let start = new Date(refDate);
+            let end = new Date(refDate);
+
+            switch (type) {
+                case "today": break;
+                case "week": {
+                    const day = refDate.getDay();
+                    const diff = refDate.getDate() - day + (day === 0 ? -6 : 1);
+                    start = new Date(refDate.getFullYear(), refDate.getMonth(), diff);
+                    break;
+                }
+                case "month":
+                    start = new Date(refDate.getFullYear(), refDate.getMonth(), 1);
+                    break;
+                case "3months":
+                    start = new Date(refDate.getFullYear(), refDate.getMonth() - 2, 1);
+                    break;
+                case "semester":
+                    start = new Date(refDate.getFullYear(), refDate.getMonth() - 5, 1);
+                    break;
+                case "year":
+                    start = new Date(refDate.getFullYear(), 0, 1);
+                    break;
+            }
+
+            document.getElementById("startDate").value = formatDateYYYYMMDD(start);
+            document.getElementById("endDate").value = formatDateYYYYMMDD(end);
+            applyCustomDateFilter();
+        }
+
+        function updateDashboard() {
+            updateScorecards();
+            updateHourlyChart();
+            updatePeriodicChart();
+            updateCorrelationAndStrategy();
+            handleSearchAndPage();
+        }
+
+        function updateScorecards() {
+            const activeDays = filteredData.length;
+            const divisor = activeDays || 1;
+            const totalTraffic = filteredData.reduce((acc, r) => acc + r.traffic, 0);
+            const totalInvoice = filteredData.reduce((acc, r) => acc + r.invoice, 0);
+            const totalOmset = filteredData.reduce((acc, r) => acc + r.omset, 0);
+            const avgConversi = activeDays > 0
+                ? filteredData.reduce((acc, r) => acc + r.conversi, 0) / activeDays
+                : 0;
+            const basketSize = totalInvoice > 0 ? totalOmset / totalInvoice : 0;
+
+            const dailyTarget = getDailyTarget();
+            const accumulatedTarget = dailyTarget * divisor;
+            const periodPerf = calculateTargetPerformance(totalOmset, accumulatedTarget);
+
+            document.getElementById("scTraffic").innerText = formatNumber(totalTraffic);
+            document.getElementById("scInvoice").innerText = formatNumber(totalInvoice);
+            document.getElementById("scOmset").innerText = formatRupiah(totalOmset);
+
+            // Menampilkan rincian Target Akumulasi (Misal: 22 hr × Rp 150.000.000 = Rp 3.300.000.000)
+            document.getElementById("scPeriodTargetFormula").innerText =
+                `Target (${activeDays} hr): ${formatRupiah(accumulatedTarget)}`;
+            document.getElementById("scPeriodAchDiff").innerText =
+                `Ach: ${periodPerf.achievementPct.toFixed(1)}% | Diff: ${formatSignedRupiah(periodPerf.diff)}`;
+            document.getElementById("scPeriodAchDiff").className =
+                `text-[11px] font-bold mt-0.5 truncate ${periodPerf.isAchieved ? "text-emerald-600" : "text-rose-600"}`;
+
+            document.getElementById("scConversi").innerText = `${avgConversi.toFixed(1)}%`;
+            document.getElementById("scBasket").innerText = formatRupiah(basketSize);
+
+            const avgDailyOmset = totalOmset / divisor;
+            const refDateForMonth = filteredData.length > 0
+                ? filteredData[filteredData.length - 1].dateObj
+                : (parseFlexibleDate(document.getElementById("endDate").value) || new Date());
+            const daysInFullMonth = new Date(refDateForMonth.getFullYear(), refDateForMonth.getMonth() + 1, 0).getDate();
+            const landedOmset = avgDailyOmset * daysInFullMonth;
+
+            document.getElementById("scAvgDailyOmset").innerText = formatRupiah(avgDailyOmset);
+            document.getElementById("scAvgDailyTraffic").innerText = `${formatNumber(totalTraffic / divisor)} trfx / hari`;
+            document.getElementById("scLandedOmset").innerText =
+                `Landed (${daysInFullMonth} hr): ${formatRupiah(landedOmset)}`;
+        }
+
+        function updateHourlyChart() {
+            const metric = document.getElementById("hourlyMetricSelect").value;
+            const hourSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+            const hourMap = {};
+            hourSlots.forEach(h => hourMap[h] = { traffic: 0, estOmset: 0, estInvoice: 0 });
+
+            filteredData.forEach(r => {
+                hourSlots.forEach(h => {
+                    const trfxAtHour = (r.hourlyBreakdown && r.hourlyBreakdown[h]) ? r.hourlyBreakdown[h] : 0;
+                    hourMap[h].traffic += trfxAtHour;
+                    const weight = r.traffic > 0 ? (trfxAtHour / r.traffic) : 0;
+                    hourMap[h].estOmset += r.omset * weight;
+                    hourMap[h].estInvoice += r.invoice * weight;
+                });
+            });
+
+            const trafficData = hourSlots.map(h => hourMap[h].traffic);
+            const omsetData = hourSlots.map(h => Math.round(hourMap[h].estOmset));
+            const invoiceData = hourSlots.map(h => Math.round(hourMap[h].estInvoice));
+
+            const ctx = document.getElementById("hourlyChart").getContext("2d");
+            if (hourlyChartInstance) hourlyChartInstance.destroy();
+
+            let datasets = [];
+            if (metric === "traffic") {
+                datasets = [{ label: "Total Traffic", data: trafficData, backgroundColor: "#7389f4", borderRadius: 4, barPercentage: 0.72 }];
+            } else if (metric === "omset") {
+                datasets = [{ label: "Estimasi Omset per Jam (Rp)", data: omsetData, backgroundColor: "#10b981", borderRadius: 4, barPercentage: 0.72 }];
+            } else {
+                datasets = [
+                    { label: "Total Traffic", data: trafficData, backgroundColor: "#7389f4", borderRadius: 4 },
+                    { label: "Est. Invoice", data: invoiceData, backgroundColor: "#f59e0b", borderRadius: 4 }
+                ];
+            }
+
+            hourlyChartInstance = new Chart(ctx, {
+                type: "bar",
+                data: { labels: hourSlots, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: "top", labels: { usePointStyle: true, boxWidth: 10, font: { size: 11, weight: "600" } } },
+                        tooltip: {
+                            callbacks: {
+                                label: context => metric === "omset"
+                                    ? `${context.dataset.label}: ${formatRupiah(context.raw)}`
+                                    : `${context.dataset.label}: ${formatNumber(context.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                        y: { beginAtZero: true, grid: { color: "#f1f5f9" }, ticks: { font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function getPeriodKey(dateObj, granularity) {
+            const y = dateObj.getFullYear();
+            const m = dateObj.getMonth();
+            if (granularity === "daily") return formatDateDDMMYYYY(dateObj);
+            if (granularity === "monthly") return `${y}-${String(m + 1).padStart(2, "0")}`;
+            if (granularity === "quarterly") return `${y}-Q${Math.floor(m / 3) + 1}`;
+            if (granularity === "yearly") return `${y}`;
+            const firstDay = new Date(y, 0, 1);
+            const pastDays = Math.floor((dateObj - firstDay) / 86400000);
+            const weekNum = Math.ceil((pastDays + firstDay.getDay() + 1) / 7);
+            return `${y}-W${String(weekNum).padStart(2, "0")}`;
+        }
+
+        function updatePeriodicChart() {
+            const chartType = document.getElementById("periodChartType").value;
+            const granularity = document.getElementById("periodGranularity").value;
+            const selectedMetrics = Array.from(document.querySelectorAll(".period-metric-cb:checked")).map(cb => cb.value);
+            const grouped = {};
+
+            filteredData.forEach(r => {
+                const key = getPeriodKey(r.dateObj, granularity);
+                if (!grouped[key]) grouped[key] = { omset: 0, traffic: 0, invoice: 0, conversiSum: 0, count: 0 };
+                grouped[key].omset += r.omset;
+                grouped[key].traffic += r.traffic;
+                grouped[key].invoice += r.invoice;
+                grouped[key].conversiSum += r.conversi;
+                grouped[key].count += 1;
+            });
+
+            const labels = Object.keys(grouped);
+
+            const metricMeta = {
+                omset: { label: "Omset (Rp)", color: "#4f46e5", bg: "rgba(79, 70, 229, 0.12)", barBg: "#4f46e5", axis: "yCurrency" },
+                basketSize: { label: "Basket Size (Rp)", color: "#9333ea", bg: "rgba(147, 51, 234, 0.12)", barBg: "#9333ea", axis: "yCurrency" },
+                traffic: { label: "TotalTrfx", color: "#0284c7", bg: "rgba(2, 132, 199, 0.12)", barBg: "#0284c7", axis: "yCount" },
+                invoice: { label: "Invoice", color: "#10b981", bg: "rgba(16, 185, 129, 0.12)", barBg: "#10b981", axis: "yCount" },
+                conversi: { label: "Conversi (%)", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.12)", barBg: "#f59e0b", axis: "yPercent" }
+            };
+
+            const usedAxes = new Set(selectedMetrics.map(m => metricMeta[m].axis));
+
+            const datasets = selectedMetrics.map(metric => {
+                const activeMeta = metricMeta[metric];
+                const values = labels.map(k => {
+                    const g = grouped[k];
+                    if (metric === "conversi") {
+                        return g.count > 0 ? Number((g.conversiSum / g.count).toFixed(1)) : 0;
+                    }
+                    if (metric === "basketSize") {
+                        return g.invoice > 0 ? Math.round(g.omset / g.invoice) : 0;
+                    }
+                    return g[metric];
+                });
+
+                if (chartType === "bar") {
+                    return {
+                        label: activeMeta.label,
+                        metricKey: metric,
+                        yAxisID: activeMeta.axis,
+                        data: values,
+                        backgroundColor: activeMeta.barBg,
+                        borderRadius: 6,
+                        barPercentage: 0.72
+                    };
+                }
+                return {
+                    label: activeMeta.label,
+                    metricKey: metric,
+                    yAxisID: activeMeta.axis,
+                    data: values,
+                    borderColor: activeMeta.color,
+                    backgroundColor: activeMeta.bg,
+                    fill: selectedMetrics.length === 1,
+                    tension: 0.45,
+                    cubicInterpolationMode: "monotone",
+                    borderWidth: 2.5,
+                    pointRadius: 3.5,
+                    pointHoverRadius: 6
+                };
+            });
+
+            const scales = {
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            };
+
+            if (usedAxes.has("yCurrency")) {
+                scales.yCurrency = {
+                    type: "linear",
+                    position: "left",
+                    beginAtZero: true,
+                    grid: { color: "#f1f5f9" },
+                    ticks: {
+                        font: { size: 10 },
+                        color: "#4f46e5",
+                        callback: val => "Rp " + new Intl.NumberFormat("id-ID", { notation: "compact" }).format(val)
+                    }
+                };
+            }
+
+            if (usedAxes.has("yCount")) {
+                scales.yCount = {
+                    type: "linear",
+                    position: usedAxes.has("yCurrency") ? "right" : "left",
+                    beginAtZero: true,
+                    grid: { drawOnChartArea: !usedAxes.has("yCurrency"), color: "#f1f5f9" },
+                    ticks: {
+                        font: { size: 10 },
+                        color: "#0284c7",
+                        callback: val => formatNumber(val)
+                    }
+                };
+            }
+
+            if (usedAxes.has("yPercent")) {
+                scales.yPercent = {
+                    type: "linear",
+                    position: (usedAxes.has("yCurrency") || usedAxes.has("yCount")) ? "right" : "left",
+                    beginAtZero: true,
+                    grid: { drawOnChartArea: !(usedAxes.has("yCurrency") || usedAxes.has("yCount")), color: "#f1f5f9" },
+                    ticks: {
+                        font: { size: 10 },
+                        color: "#d97706",
+                        callback: val => val + "%"
+                    }
+                };
+            }
+
+            const ctx = document.getElementById("periodicChart").getContext("2d");
+            if (periodicChartInstance) periodicChartInstance.destroy();
+
+            periodicChartInstance = new Chart(ctx, {
+                type: chartType,
+                data: {
+                    labels,
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: "index",
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: { position: "top", labels: { usePointStyle: true, boxWidth: 10, font: { size: 11, weight: "600" } } },
+                        tooltip: {
+                            callbacks: {
+                                label: context => {
+                                    const mKey = context.dataset.metricKey;
+                                    if (mKey === "omset" || mKey === "basketSize") {
+                                        return `${context.dataset.label}: ${formatRupiah(context.raw)}`;
+                                    }
+                                    if (mKey === "conversi") {
+                                        return `${context.dataset.label}: ${context.raw}%`;
+                                    }
+                                    return `${context.dataset.label}: ${formatNumber(context.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales
+                }
+            });
+        }
+
+        function togglePeriodMetricDropdown() {
+            document.getElementById("periodMetricDropdownMenu").classList.toggle("hidden");
+        }
+
+        function handlePeriodMetricChange(checkbox) {
+            const checkedBoxes = Array.from(document.querySelectorAll(".period-metric-cb:checked"));
+            if (checkedBoxes.length === 0) {
+                checkbox.checked = true;
+                showToast("Minimal 1 metrik harus dipilih.");
+                return;
+            }
+            const labelNames = {
+                omset: "Omset",
+                traffic: "TotalTrfx",
+                invoice: "Invoice",
+                conversi: "Conversi",
+                basketSize: "Basket Size"
+            };
+            const selectedLabels = checkedBoxes.map(cb => labelNames[cb.value]);
+            document.getElementById("periodMetricBtnLabel").innerText =
+                selectedLabels.length <= 2
+                    ? selectedLabels.join(", ")
+                    : `${selectedLabels.length} Metrik Dipilih`;
+            updatePeriodicChart();
+        }
+
+        document.addEventListener("click", (e) => {
+            const wrapper = document.getElementById("periodMetricDropdownWrapper");
+            const menu = document.getElementById("periodMetricDropdownMenu");
+            if (wrapper && menu && !wrapper.contains(e.target)) {
+                menu.classList.add("hidden");
+            }
+        });
+
+        function updateCorrelationAndStrategy() {
+            if (filteredData.length === 0) return;
+
+            const hourSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+            const hourTotals = {};
+            hourSlots.forEach(h => hourTotals[h] = 0);
+
+            filteredData.forEach(r => {
+                hourSlots.forEach(h => {
+                    if (r.hourlyBreakdown && r.hourlyBreakdown[h]) hourTotals[h] += r.hourlyBreakdown[h];
+                });
+            });
+
+            const sortedHoursByTrfx = Object.entries(hourTotals).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+            if (sortedHoursByTrfx.length > 0) {
+                const topHours = sortedHoursByTrfx.slice(0, 3).map(x => x[0]).sort();
+                document.getElementById("peakHoursDisplay").innerText = topHours.join(", ");
+                document.getElementById("peakHoursAction").innerHTML =
+                    `Puncak kunjungan tertinggi pada jam <strong>${sortedHoursByTrfx[0][0]}</strong> (${formatNumber(sortedHoursByTrfx[0][1])} total trfx). Wajib <strong>Full Team Standby</strong> 15 menit sebelum jam ini dimulai.`;
+            } else {
+                document.getElementById("peakHoursDisplay").innerText = "-";
+            }
+
+            const dayStats = {};
+            filteredData.forEach(r => {
+                if (!dayStats[r.dayName]) dayStats[r.dayName] = { traffic: 0, invoice: 0, omset: 0 };
+                dayStats[r.dayName].traffic += r.traffic;
+                dayStats[r.dayName].invoice += r.invoice;
+                dayStats[r.dayName].omset += r.omset;
+            });
+
+            const sortedDays = Object.entries(dayStats).sort((a, b) => b[1].traffic - a[1].traffic);
+            if (sortedDays.length > 0) {
+                const top2Days = sortedDays.slice(0, 2).map(x => x[0]);
+                document.getElementById("peakDayDisplay").innerText = top2Days.join(" & ");
+                document.getElementById("peakDayAction").innerHTML =
+                    `Hari <strong>${top2Days[0]}</strong> menyumbang traffic tertinggi (${formatNumber(sortedDays[0][1].traffic)} pengunjung). Pastikan jadwal libur tim sales tidak diambil pada hari <strong>${top2Days.join(" / ")}</strong>.`;
+            }
+
+            const mid = Math.floor(filteredData.length / 2) || 1;
+            const firstHalf = filteredData.slice(0, mid);
+            const secondHalf = filteredData.slice(mid);
+            const avg = (arr, key) => arr.length ? arr.reduce((s, x) => s + x[key], 0) / arr.length : 0;
+
+            const trfxDiff = avg(secondHalf, "traffic") - avg(firstHalf, "traffic");
+            const omsetDiff = avg(secondHalf, "omset") - avg(firstHalf, "omset");
+            const convAvg = avg(filteredData, "conversi");
+
+            const badge = document.getElementById("correlationStatusBadge");
+            const diag = document.getElementById("correlationDiagnosisText");
+
+            if (trfxDiff > 0 && omsetDiff < 0) {
+                badge.className = "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+                badge.innerText = "Divergensi: Trfx Naik, Omset Turun";
+                diag.innerHTML = "Penyebab utama: antrean kasir/konsultasi di <strong>Peak Hours</strong> atau basket size mengecil. Solusi: aktifkan <em>bundling/cross-selling</em> & <em>standby</em> sales di area display.";
+            } else if (convAvg < 60) {
+                badge.className = "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+                badge.innerText = "Conversi Perlu Ditingkatkan";
+                diag.innerHTML = `Rata-rata conversi ${convAvg.toFixed(1)}%. Lakukan <em>greeting</em> aktif saat pengunjung masuk dan siapkan promo pembuka di jam sepi.`;
+            } else {
+                badge.className = "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+                badge.innerText = "Korelasi Sehat & Seimbang";
+                diag.innerHTML = "Pergerakan TotalTrfx, invoice, dan omset selaras. Pertahankan rotasi shift sales pada Peak Hours & Peak Day.";
+            }
+        }
+
+        function sortTable(col) {
+            if (sortColumn === col) sortAscending = !sortAscending;
+            else {
+                sortColumn = col;
+                sortAscending = col === "timestamp" ? false : true;
+            }
+            handleSearchAndPage();
+        }
+
+        function switchViewMode(mode, shouldSave = true) {
+            currentViewMode = mode;
+            if (shouldSave) saveToLocalStorage(STORAGE_KEYS.VIEW_MODE, mode);
+            const tableContainer = document.getElementById("tableViewContainer");
+            const cardContainer = document.getElementById("cardViewContainer");
+            const btnTable = document.getElementById("btnTableView");
+            const btnCard = document.getElementById("btnCardView");
+
+            if (mode === "table") {
+                tableContainer.classList.remove("hidden");
+                cardContainer.classList.add("hidden");
+                btnTable.className = "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-indigo-600 shadow-sm transition";
+                btnCard.className = "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition";
+            } else {
+                tableContainer.classList.add("hidden");
+                cardContainer.classList.remove("hidden");
+                btnCard.className = "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-indigo-600 shadow-sm transition";
+                btnTable.className = "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition";
+            }
+        }
+
+        function handleSearchAndPage() {
+            const query = document.getElementById("tableSearchInput").value.toLowerCase().trim();
+            pageSize = parseInt(document.getElementById("pageSizeSelect").value, 10);
+            saveToLocalStorage(STORAGE_KEYS.PAGE_SIZE, pageSize);
+
+            displayedData = filteredData.filter(r => {
+                if (!query) return true;
+                return r.dateStr.toLowerCase().includes(query) ||
+                    r.dayName.toLowerCase().includes(query) ||
+                    r.peakHour.toLowerCase().includes(query) ||
+                    r.petugas.toLowerCase().includes(query);
+            });
+
+            displayedData.sort((a, b) => {
+                const valA = a[sortColumn];
+                const valB = b[sortColumn];
+                if (typeof valA === "string") return sortAscending ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                return sortAscending ? valA - valB : valB - valA;
+            });
+
+            document.getElementById("totalRecordsCount").innerText = formatNumber(displayedData.length);
+            renderDataView();
+        }
+
+        function getPerformanceBadge(conversi) {
+            if (conversi >= 80) return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Optimal</span>`;
+            if (conversi >= 50) return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Moderat</span>`;
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Low Conv</span>`;
+        }
+
+        function renderDataView() {
+            const totalItems = displayedData.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, totalItems);
+            const pageItems = displayedData.slice(startIdx, endIdx);
+
+            document.getElementById("pageStartIdx").innerText = totalItems === 0 ? 0 : startIdx + 1;
+            document.getElementById("pageEndIdx").innerText = endIdx;
+            document.getElementById("pageTotalIdx").innerText = totalItems;
+
+            const tbody = document.getElementById("tableBody");
+            if (pageItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400 text-sm">Tidak ada data yang sesuai dengan filter.</td></tr>`;
+            } else {
+                tbody.innerHTML = pageItems.map(r => {
+                    const perf = calculateTargetPerformance(r.omset);
+                    const achColor = perf.achievementPct >= 100 ? "text-emerald-600" : (perf.achievementPct >= 75 ? "text-amber-600" : "text-rose-600");
+                    const diffColor = perf.isAchieved ? "text-emerald-600" : "text-rose-600";
+                    return `
+                    <tr class="hover:bg-indigo-50/40 transition">
+                        <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${r.dateStr}</td>
+                        <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${r.dayName}</td>
+                        <td class="py-3 px-4 whitespace-nowrap"><span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded text-xs font-semibold">${r.peakHour}</span></td>
+                        <td class="py-3 px-4 text-right font-semibold text-slate-800">${formatNumber(r.traffic)}</td>
+                        <td class="py-3 px-4 text-right font-medium text-slate-700">${formatNumber(r.invoice)}</td>
+                        <td class="py-3 px-4 text-right font-bold ${r.conversi >= 80 ? "text-emerald-600" : "text-amber-600"}">${r.conversi.toFixed(0)}%</td>
+                        <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${formatRupiah(r.omset)}</td>
+                        <td class="py-3 px-4 text-right font-extrabold ${achColor} whitespace-nowrap">${Math.round(perf.achievementPct)}%</td>
+                        <td class="py-3 px-4 text-right font-bold ${diffColor} whitespace-nowrap">${formatSignedRupiah(perf.diff)}</td>
+                        <td class="py-3 px-4 text-right text-slate-600 whitespace-nowrap">${formatRupiah(r.basketSize)}</td>
+                        <td class="py-3 px-4 text-center whitespace-nowrap">${getPerformanceBadge(r.conversi)}</td>
+                    </tr>
+                `;
+                }).join("");
+            }
+
+            const cardContainer = document.getElementById("cardViewContainer");
+            if (pageItems.length === 0) {
+                cardContainer.innerHTML = `<div class="col-span-full py-8 text-center text-slate-400 text-sm">Tidak ada data yang sesuai dengan filter.</div>`;
+            } else {
+                cardContainer.innerHTML = pageItems.map(r => {
+                    const perf = calculateTargetPerformance(r.omset);
+                    const achColor = perf.achievementPct >= 100 ? "text-emerald-600" : (perf.achievementPct >= 75 ? "text-amber-600" : "text-rose-600");
+                    const diffColor = perf.isAchieved ? "text-emerald-600" : "text-rose-600";
+                    return `
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+                        <div class="flex items-start justify-between border-b border-slate-100 pb-2.5">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">${r.dateStr} <span class="text-xs font-normal text-slate-500">(${r.dayName})</span></div>
+                                <div class="text-xs font-semibold text-indigo-600 mt-0.5">Peak Hour: ${r.peakHour}</div>
+                            </div>
+                            ${getPerformanceBadge(r.conversi)}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5 text-xs">
+                            <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-400 block">Total Trfx</span><span class="text-sm font-bold text-slate-800">${formatNumber(r.traffic)}</span></div>
+                            <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-400 block">Invoice</span><span class="text-sm font-bold text-slate-800">${formatNumber(r.invoice)}</span></div>
+                            <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-400 block">Conversi</span><span class="text-sm font-bold text-amber-600">${r.conversi.toFixed(0)}%</span></div>
+                            <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-400 block">Basket Size</span><span class="text-sm font-bold text-purple-700 truncate">${formatRupiah(r.basketSize)}</span></div>
+                            <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-400 block">Achievement</span><span class="text-sm font-extrabold ${achColor}">${Math.round(perf.achievementPct)}%</span></div>
+                            <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-400 block">Selisih / Def</span><span class="text-xs font-bold ${diffColor} truncate">${formatSignedRupiah(perf.diff)}</span></div>
+                        </div>
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-500">Total Omset</span>
+                            <span class="text-sm font-extrabold text-emerald-600">${formatRupiah(r.omset)}</span>
+                        </div>
+                    </div>
+                `;
+                }).join("");
+            }
+
+            renderPaginationControls(totalPages);
+        }
+
+        function renderPaginationControls(totalPages) {
+            const container = document.getElementById("paginationControls");
+            let html = `<button onclick="goToPage(${Math.max(1, currentPage - 1)})" ${currentPage === 1 ? "disabled" : ""} class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40">Prev</button>`;
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+                    html += `<button onclick="goToPage(${i})" class="px-3 py-1.5 text-xs font-bold rounded-lg border ${i === currentPage ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-200"}">${i}</button>`;
+                } else if (i === currentPage - 2 || i === currentPage + 2) {
+                    html += `<span class="px-1.5 text-xs text-slate-400">...</span>`;
+                }
+            }
+            html += `<button onclick="goToPage(${Math.min(totalPages, currentPage + 1)})" ${currentPage === totalPages ? "disabled" : ""} class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40">Next</button>`;
+            container.innerHTML = html;
+        }
+
+        function goToPage(page) {
+            currentPage = page;
+            renderDataView();
+        }
+
+        function exportFilteredCSV() {
+            if (displayedData.length === 0) {
+                showToast("Tidak ada data untuk diexport.");
+                return;
+            }
+            const target = getDailyTarget();
+            const headers = ["Tanggal", "Hari", "Peak_Hour", "Total_Trfx", "Invoice", "Conversi_Persen", "Omset", "Target_Harian", "Achievement_Persen", "Selisih_Target", "Basket_Size"];
+            const csvRows = [headers.join(",")];
+            displayedData.forEach(r => {
+                const perf = calculateTargetPerformance(r.omset, target);
+                csvRows.push([r.dateStr, r.dayName, `"${r.peakHour}"`, r.traffic, r.invoice, r.conversi.toFixed(0), r.omset, target, Math.round(perf.achievementPct), Math.round(perf.diff), Math.round(r.basketSize)].join(","));
+            });
+            const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `dashboard_ritel_${formatDateYYYYMMDD(new Date())}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            initPreferencesFromStorage();
+            lucide.createIcons();
+            fetchGoogleSheetData(false);
+        });
+    </script>
+</body>
+</html>
