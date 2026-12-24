@@ -198,13 +198,40 @@
                             <option value="quarterly">Quarterly</option>
                             <option value="yearly">Yearly</option>
                         </select>
-                        <select id="periodMetricSelect" onchange="updatePeriodicChart()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="omset">Omset (Rp)</option>
-                            <option value="traffic">TotalTrfx</option>
-                            <option value="invoice">Invoice</option>
-                            <option value="conversi">Conversi (%)</option>
-                            <option value="basketSize">Basket Size (Rp)</option>
-                        </select>
+                        <!-- Multi-Choice Metric Selector -->
+                        <div class="relative" id="periodMetricDropdownWrapper">
+                            <button type="button" onclick="togglePeriodMetricDropdown()" class="inline-flex items-center justify-between gap-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 focus:ring-2 focus:ring-indigo-500 transition">
+                                <span id="periodMetricBtnLabel">Omset (Rp), TotalTrfx</span>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500"></i>
+                            </button>
+                            <div id="periodMetricDropdownMenu" class="hidden absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-30 space-y-1">
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="omset" checked onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-indigo-600 focus:ring-indigo-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                                    <span>Omset (Rp)</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="traffic" checked onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-sky-600 focus:ring-sky-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
+                                    <span>TotalTrfx</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="invoice" onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-emerald-600 focus:ring-emerald-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                    <span>Invoice</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="conversi" onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-amber-500 focus:ring-amber-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                    <span>Conversi (%)</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700">
+                                    <input type="checkbox" value="basketSize" onchange="handlePeriodMetricChange(this)" class="period-metric-cb rounded text-purple-600 focus:ring-purple-500">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>
+                                    <span>Basket Size (Rp)</span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="chart-container">
@@ -735,7 +762,7 @@
         function updatePeriodicChart() {
             const chartType = document.getElementById("periodChartType").value;
             const granularity = document.getElementById("periodGranularity").value;
-            const metric = document.getElementById("periodMetricSelect").value;
+            const selectedMetrics = Array.from(document.querySelectorAll(".period-metric-cb:checked")).map(cb => cb.value);
             const grouped = {};
 
             filteredData.forEach(r => {
@@ -749,68 +776,129 @@
             });
 
             const labels = Object.keys(grouped);
-            const values = labels.map(k => {
-                const g = grouped[k];
-                if (metric === "conversi") {
-                    return g.count > 0 ? Number((g.conversiSum / g.count).toFixed(1)) : 0;
-                }
-                if (metric === "basketSize") {
-                    return g.invoice > 0 ? Math.round(g.omset / g.invoice) : 0;
-                }
-                return g[metric];
-            });
 
             const metricMeta = {
-                omset: { label: "Omset (Rp)", color: "#4f46e5", bg: "rgba(79, 70, 229, 0.14)", barBg: "#4f46e5" },
-                traffic: { label: "TotalTrfx", color: "#0284c7", bg: "rgba(2, 132, 199, 0.14)", barBg: "#0284c7" },
-                invoice: { label: "Invoice", color: "#10b981", bg: "rgba(16, 185, 129, 0.14)", barBg: "#10b981" },
-                conversi: { label: "Conversi (%)", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.14)", barBg: "#f59e0b" },
-                basketSize: { label: "Basket Size (Rp)", color: "#9333ea", bg: "rgba(147, 51, 234, 0.14)", barBg: "#9333ea" }
+                omset: { label: "Omset (Rp)", color: "#4f46e5", bg: "rgba(79, 70, 229, 0.12)", barBg: "#4f46e5", axis: "yCurrency" },
+                basketSize: { label: "Basket Size (Rp)", color: "#9333ea", bg: "rgba(147, 51, 234, 0.12)", barBg: "#9333ea", axis: "yCurrency" },
+                traffic: { label: "TotalTrfx", color: "#0284c7", bg: "rgba(2, 132, 199, 0.12)", barBg: "#0284c7", axis: "yCount" },
+                invoice: { label: "Invoice", color: "#10b981", bg: "rgba(16, 185, 129, 0.12)", barBg: "#10b981", axis: "yCount" },
+                conversi: { label: "Conversi (%)", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.12)", barBg: "#f59e0b", axis: "yPercent" }
             };
-            const activeMeta = metricMeta[metric];
 
-            const ctx = document.getElementById("periodicChart").getContext("2d");
-            if (periodicChartInstance) periodicChartInstance.destroy();
+            const usedAxes = new Set(selectedMetrics.map(m => metricMeta[m].axis));
 
-            const datasetConfig = chartType === "bar"
-                ? {
-                    label: activeMeta.label,
-                    data: values,
-                    backgroundColor: activeMeta.barBg,
-                    borderRadius: 6,
-                    barPercentage: 0.65
+            const datasets = selectedMetrics.map(metric => {
+                const activeMeta = metricMeta[metric];
+                const values = labels.map(k => {
+                    const g = grouped[k];
+                    if (metric === "conversi") {
+                        return g.count > 0 ? Number((g.conversiSum / g.count).toFixed(1)) : 0;
+                    }
+                    if (metric === "basketSize") {
+                        return g.invoice > 0 ? Math.round(g.omset / g.invoice) : 0;
+                    }
+                    return g[metric];
+                });
+
+                if (chartType === "bar") {
+                    return {
+                        label: activeMeta.label,
+                        metricKey: metric,
+                        yAxisID: activeMeta.axis,
+                        data: values,
+                        backgroundColor: activeMeta.barBg,
+                        borderRadius: 6,
+                        barPercentage: 0.72
+                    };
                 }
-                : {
+                return {
                     label: activeMeta.label,
+                    metricKey: metric,
+                    yAxisID: activeMeta.axis,
                     data: values,
                     borderColor: activeMeta.color,
                     backgroundColor: activeMeta.bg,
-                    fill: true,
+                    fill: selectedMetrics.length === 1,
                     tension: 0.45,
                     cubicInterpolationMode: "monotone",
                     borderWidth: 2.5,
                     pointRadius: 3.5,
                     pointHoverRadius: 6
                 };
+            });
+
+            const scales = {
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            };
+
+            if (usedAxes.has("yCurrency")) {
+                scales.yCurrency = {
+                    type: "linear",
+                    position: "left",
+                    beginAtZero: true,
+                    grid: { color: "#f1f5f9" },
+                    ticks: {
+                        font: { size: 10 },
+                        color: "#4f46e5",
+                        callback: val => "Rp " + new Intl.NumberFormat("id-ID", { notation: "compact" }).format(val)
+                    }
+                };
+            }
+
+            if (usedAxes.has("yCount")) {
+                scales.yCount = {
+                    type: "linear",
+                    position: usedAxes.has("yCurrency") ? "right" : "left",
+                    beginAtZero: true,
+                    grid: { drawOnChartArea: !usedAxes.has("yCurrency"), color: "#f1f5f9" },
+                    ticks: {
+                        font: { size: 10 },
+                        color: "#0284c7",
+                        callback: val => formatNumber(val)
+                    }
+                };
+            }
+
+            if (usedAxes.has("yPercent")) {
+                scales.yPercent = {
+                    type: "linear",
+                    position: (usedAxes.has("yCurrency") || usedAxes.has("yCount")) ? "right" : "left",
+                    beginAtZero: true,
+                    grid: { drawOnChartArea: !(usedAxes.has("yCurrency") || usedAxes.has("yCount")), color: "#f1f5f9" },
+                    ticks: {
+                        font: { size: 10 },
+                        color: "#d97706",
+                        callback: val => val + "%"
+                    }
+                };
+            }
+
+            const ctx = document.getElementById("periodicChart").getContext("2d");
+            if (periodicChartInstance) periodicChartInstance.destroy();
 
             periodicChartInstance = new Chart(ctx, {
                 type: chartType,
                 data: {
                     labels,
-                    datasets: [datasetConfig]
+                    datasets
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    interaction: {
+                        mode: "index",
+                        intersect: false
+                    },
                     plugins: {
                         legend: { position: "top", labels: { usePointStyle: true, boxWidth: 10, font: { size: 11, weight: "600" } } },
                         tooltip: {
                             callbacks: {
                                 label: context => {
-                                    if (metric === "omset" || metric === "basketSize") {
+                                    const mKey = context.dataset.metricKey;
+                                    if (mKey === "omset" || mKey === "basketSize") {
                                         return `${context.dataset.label}: ${formatRupiah(context.raw)}`;
                                     }
-                                    if (metric === "conversi") {
+                                    if (mKey === "conversi") {
                                         return `${context.dataset.label}: ${context.raw}%`;
                                     }
                                     return `${context.dataset.label}: ${formatNumber(context.raw)}`;
@@ -818,13 +906,44 @@
                             }
                         }
                     },
-                    scales: {
-                        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
-                        y: { beginAtZero: true, grid: { color: "#f1f5f9" }, ticks: { font: { size: 11 } } }
-                    }
+                    scales
                 }
             });
         }
+
+        function togglePeriodMetricDropdown() {
+            document.getElementById("periodMetricDropdownMenu").classList.toggle("hidden");
+        }
+
+        function handlePeriodMetricChange(checkbox) {
+            const checkedBoxes = Array.from(document.querySelectorAll(".period-metric-cb:checked"));
+            if (checkedBoxes.length === 0) {
+                checkbox.checked = true;
+                showToast("Minimal 1 metrik harus dipilih.");
+                return;
+            }
+            const labelNames = {
+                omset: "Omset",
+                traffic: "TotalTrfx",
+                invoice: "Invoice",
+                conversi: "Conversi",
+                basketSize: "Basket Size"
+            };
+            const selectedLabels = checkedBoxes.map(cb => labelNames[cb.value]);
+            document.getElementById("periodMetricBtnLabel").innerText =
+                selectedLabels.length <= 2
+                    ? selectedLabels.join(", ")
+                    : `${selectedLabels.length} Metrik Dipilih`;
+            updatePeriodicChart();
+        }
+
+        document.addEventListener("click", (e) => {
+            const wrapper = document.getElementById("periodMetricDropdownWrapper");
+            const menu = document.getElementById("periodMetricDropdownMenu");
+            if (wrapper && menu && !wrapper.contains(e.target)) {
+                menu.classList.add("hidden");
+            }
+        });
 
         function updateCorrelationAndStrategy() {
             if (filteredData.length === 0) return;
