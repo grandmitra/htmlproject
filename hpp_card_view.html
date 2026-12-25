@@ -111,7 +111,7 @@
       }
     }
 
-    /* Draggable Quick Preview Modal */
+    /* Draggable Quick Preview Modal (persis skrip awal) */
     #imagePreviewModal {
       position: fixed;
       inset: 0;
@@ -191,7 +191,6 @@
         <span class="badge bg-light text-dark desktop-only" id="cacheStatusBadge" style="font-size: 0.7rem;">Memuat...</span>
       </div>
       <div class="d-flex align-items-center gap-2">
-        <!-- Toggle Card / Table View (Default: Card View) -->
         <div class="btn-group btn-group-sm desktop-only" role="group" aria-label="Toggle Tampilan">
           <button type="button" class="btn btn-light active fw-semibold" id="btnCardView" onclick="setViewMode('card')">
             <i class="fas fa-th-large me-1"></i> Card View
@@ -329,7 +328,7 @@
     <i class="fas fa-check-circle text-success me-1"></i> <span id="copyToastText">Tersalin!</span>
   </div>
 
-  <!-- Modal Quick Preview Gambar -->
+  <!-- Modal Quick Preview Gambar (Draggable + Nilai Harga Beli, Harga Jual, Margin, GM) -->
   <div id="imagePreviewModal" role="dialog" aria-modal="true" aria-labelledby="previewItemTitle">
     <div class="preview-backdrop" onclick="closeImagePreview()"></div>
     <div id="draggablePreviewCard">
@@ -476,10 +475,11 @@
     let pageSize = 20;
     let currentPage = 1;
     let maxPage = 1;
-    let viewMode = 'card'; // Default: card view di layar besar maupun kecil
+    let viewMode = 'card';
     let dragSrcEl = null;
     let currentSort = { column: '', direction: '' };
 
+    // State Draggable Modal
     let isDraggingPreviewModal = false;
     let previewDragOffsetX = 0;
     let previewDragOffsetY = 0;
@@ -664,6 +664,7 @@
 
       handle.addEventListener('pointermove', (e) => {
         if (!isDraggingPreviewModal) return;
+
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const rect = card.getBoundingClientRect();
@@ -723,7 +724,9 @@
     function closeImagePreview() {
       isDraggingPreviewModal = false;
       const modalEl = document.getElementById('imagePreviewModal');
-      if (modalEl) modalEl.classList.remove('is-open');
+      if (modalEl) {
+        modalEl.classList.remove('is-open');
+      }
       document.getElementById('previewIframe').src = 'about:blank';
     }
 
@@ -1112,6 +1115,8 @@
         const unitText = String(item['ITEM_UNIT'] || '-').trim();
         const imgUrl = getGoogleImageSearchUrl(namaText);
         const isChecked = selectedKodesSet.has(kodeStr) ? 'checked' : '';
+        const safeKodeAttr = escapeHtml(kodeStr);
+        const safeNamaAttr = escapeHtml(namaText);
 
         const col = document.createElement('div');
         col.className = 'col-12 col-sm-6 col-md-4 col-lg-3';
@@ -1120,19 +1125,19 @@
             <div>
               <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                 <div>
-                  <span class="badge bg-light text-dark border copyable" onclick="copyToClipboard(${JSON.stringify(kodeStr)}, 'ITEM_NO')">${escapeHtml(kodeStr)}</span>
+                  <span class="badge bg-light text-dark border copyable" data-copy-kode="${safeKodeAttr}">${safeKodeAttr}</span>
                   <small class="text-muted ms-1">${escapeHtml(unitText)}</small>
                 </div>
                 <div class="d-flex align-items-center gap-1">
-                  <button type="button" class="btn btn-outline-primary btn-preview-img" title="Quick Preview Gambar" onclick="openImagePreviewByKode(${JSON.stringify(kodeStr)})">
+                  <button type="button" class="btn btn-outline-primary btn-preview-img" title="Quick Preview Gambar: ${safeNamaAttr}" data-preview-kode="${safeKodeAttr}">
                     <i class="fas fa-image"></i>
                   </button>
-                  <input type="checkbox" class="form-check-input item-checkbox" data-kode="${escapeHtml(kodeStr)}" ${isChecked} title="Pilih item">
+                  <input type="checkbox" class="form-check-input item-checkbox" data-kode="${safeKodeAttr}" ${isChecked} title="Pilih item">
                 </div>
               </div>
 
               <div class="product-card-title mb-2">
-                <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" class="item-link">${escapeHtml(namaText)}</a>
+                <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" class="item-link">${safeNamaAttr}</a>
               </div>
 
               <div class="product-meta-grid mb-3">
@@ -1147,12 +1152,17 @@
             <div class="d-flex justify-content-between align-items-center pt-2 border-top gap-1">
               <small class="text-muted text-truncate" title="Barcode">${escapeHtml(barcodeText)}</small>
               <div class="d-flex gap-1 flex-shrink-0">
-                <button class="btn btn-warning btn-sm py-0 px-2" onclick="showEditModal(${JSON.stringify(kodeStr)})">Edit</button>
-                <button class="btn btn-danger btn-sm py-0 px-2" onclick="deleteItem(${JSON.stringify(kodeStr)})">Hapus</button>
+                <button class="btn btn-warning btn-sm py-0 px-2" data-edit-kode="${safeKodeAttr}">Edit</button>
+                <button class="btn btn-danger btn-sm py-0 px-2" data-del-kode="${safeKodeAttr}">Hapus</button>
               </div>
             </div>
           </div>
         `;
+
+        col.querySelector('[data-copy-kode]')?.addEventListener('click', () => copyToClipboard(kodeStr, 'ITEM_NO'));
+        col.querySelector('[data-preview-kode]')?.addEventListener('click', () => openImagePreviewByKode(kodeStr));
+        col.querySelector('[data-edit-kode]')?.addEventListener('click', () => showEditModal(kodeStr));
+        col.querySelector('[data-del-kode]')?.addEventListener('click', () => deleteItem(kodeStr));
 
         const cb = col.querySelector('.item-checkbox');
         if (cb) {
@@ -1186,6 +1196,7 @@
 
       data.forEach(item => {
         const kodeStr = String(item['ITEM_NO'] || '');
+        const safeKodeAttr = escapeHtml(kodeStr);
         const row = tableBody.insertRow();
         row.id = `row-${kodeStr}`;
         row.classList.add('table-row');
@@ -1197,15 +1208,16 @@
         row.addEventListener('dragend', handleDragEnd);
 
         const kodeCell = row.insertCell();
-        kodeCell.innerHTML = `<span class="copyable text-primary fw-bold" title="Klik untuk Salin ITEM_NO" onclick="copyToClipboard(${JSON.stringify(kodeStr)}, 'ITEM_NO')">${escapeHtml(kodeStr)} <i class="fas fa-copy fa-xs"></i></span>`;
+        kodeCell.innerHTML = `<span class="copyable text-primary fw-bold" title="Klik untuk Salin ITEM_NO" data-copy-kode="${safeKodeAttr}">${safeKodeAttr} <i class="fas fa-copy fa-xs"></i></span>`;
         kodeCell.classList.add('fixed-column', 'text-nowrap');
         kodeCell.style.textAlign = 'center';
+        kodeCell.querySelector('[data-copy-kode]')?.addEventListener('click', () => copyToClipboard(kodeStr, 'ITEM_NO'));
 
         const checkCell = row.insertCell();
         checkCell.classList.add('fixed-column');
         checkCell.style.left = '85px';
         const isChecked = selectedKodesSet.has(kodeStr) ? 'checked' : '';
-        checkCell.innerHTML = `<input type="checkbox" data-kode="${escapeHtml(kodeStr)}" class="item-checkbox" ${isChecked}>`;
+        checkCell.innerHTML = `<input type="checkbox" data-kode="${safeKodeAttr}" class="item-checkbox" ${isChecked}>`;
         checkCell.style.textAlign = 'center';
 
         DISPLAY_HEADERS.forEach(header => {
@@ -1217,19 +1229,22 @@
               const namaText = String(value).trim();
               if (namaText) {
                 const imgUrl = getGoogleImageSearchUrl(namaText);
+                const safeNamaAttr = escapeHtml(namaText);
                 cell.innerHTML = `
                   <div class="d-flex align-items-center gap-1">
-                    <button type="button" class="btn btn-outline-primary btn-preview-img" title="Quick Preview Gambar: ${escapeHtml(namaText)}" onclick="openImagePreviewByKode(${JSON.stringify(kodeStr)})">
+                    <button type="button" class="btn btn-outline-primary btn-preview-img" title="Quick Preview Gambar: ${safeNamaAttr}" data-preview-kode="${safeKodeAttr}">
                       <i class="fas fa-image"></i>
                     </button>
-                    <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" class="item-link" title="Buka Google Gambar di tab baru: ${escapeHtml(namaText)}">
-                      ${escapeHtml(namaText)} <i class="fas fa-external-link-alt" style="font-size: 0.65rem;"></i>
+                    <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" class="item-link" title="Buka Google Gambar di tab baru: ${safeNamaAttr}">
+                      ${safeNamaAttr} <i class="fas fa-external-link-alt" style="font-size: 0.65rem;"></i>
                     </a>
-                    <span class="copyable text-muted ms-1" title="Salin ITEM_NAME" onclick="copyToClipboard(${JSON.stringify(namaText)}, 'ITEM_NAME')">
+                    <span class="copyable text-muted ms-1" title="Salin ITEM_NAME" data-copy-name="1">
                       <i class="fas fa-copy fa-xs"></i>
                     </span>
                   </div>
                 `;
+                cell.querySelector('[data-preview-kode]')?.addEventListener('click', () => openImagePreviewByKode(kodeStr));
+                cell.querySelector('[data-copy-name]')?.addEventListener('click', () => copyToClipboard(namaText, 'ITEM_NAME'));
               } else {
                 cell.textContent = '-';
               }
@@ -1259,9 +1274,11 @@
         const aksiCell = row.insertCell();
         aksiCell.classList.add('fixed-column-last', 'aksi-column', 'text-center');
         aksiCell.innerHTML = `
-          <button class="btn btn-warning btn-sm" onclick="showEditModal(${JSON.stringify(kodeStr)})">Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteItem(${JSON.stringify(kodeStr)})">Hapus</button>
+          <button class="btn btn-warning btn-sm" data-edit-kode="${safeKodeAttr}">Edit</button>
+          <button class="btn btn-danger btn-sm" data-del-kode="${safeKodeAttr}">Hapus</button>
         `;
+        aksiCell.querySelector('[data-edit-kode]')?.addEventListener('click', () => showEditModal(kodeStr));
+        aksiCell.querySelector('[data-del-kode]')?.addEventListener('click', () => deleteItem(kodeStr));
 
         const itemCheckbox = row.querySelector('.item-checkbox');
         if (itemCheckbox) {
@@ -1578,7 +1595,7 @@
         'GROUP_NO4': document.getElementById('editGROUPNO4').value,
         'GROUP_NAME4': document.getElementById('editGROUPNAME4').value,
         'MINIMAL_QTY': parseValueForSum(document.getElementById('editMINIMALQTY').value),
-        'MAXIMAL_QTY': parseValueForSum(document.getElementById('editMAXIMALQTY').value),
+        'MAXIMAL_QTY': parseValueForSum(document.getElementById('editMAXIMAL_QTY').value),
         'ITEM_TYPE': document.getElementById('editITEMTYPE').value,
         'ON_CONSIGNMENT': document.getElementById('editONCONSIGNMENT').value,
         'CREATED_DATE': document.getElementById('editCREATEDDATE').value,
