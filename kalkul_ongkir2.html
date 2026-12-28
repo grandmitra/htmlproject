@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Tonase, MyMaps Multi-Stop & Logistik v10 - Grand Mitra</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        body { background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .compact-topbar { background: linear-gradient(135deg, #1e3c72, #2a5298); color: white; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .header-card { background: linear-gradient(135deg, #1e3c72, #2a5298); color: white; padding: 20px; border-radius: 15px; margin-bottom: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .result-box { background-color: #343a40; color: white; padding: 12px; border-radius: 8px; font-weight: bold; text-align: center; }
+        .table thead { background-color: #212529; color: white; }
+        .status-ideal { color: #198754; font-weight: bold; }
+        .status-warning { color: #d97706; font-weight: bold; }
+        .status-inefficient { color: #dc3545; font-weight: bold; }
+        #mapWrapper { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid #dee2e6; }
+        #map { height: 380px; width: 100%; z-index: 1; }
+        .dest-row { cursor: pointer; transition: background-color 0.15s ease; }
+        .dest-row.active-dest { background-color: #e7f1ff !important; outline: 2px solid #0d6efd; }
+        .best-row { background-color: #ecfdf5 !important; }
+        .best-card { border: 2px solid #198754 !important; background-color: #f0fdf4 !important; }
+        .active-card { border: 2px solid #0d6efd !important; background-color: #eef5ff !important; }
+        .code-link { font-weight: 700; color: #0d6efd; text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0; }
+        .code-link:hover { color: #0a58ca; }
+        .drag-handle { cursor: grab; color: #6c757d; user-select: none; }
+        .drag-handle:active { cursor: grabbing; }
+        .dragging { opacity: 0.45; background: #fff3cd !important; }
+        .drag-over { border-top: 3px solid #0d6efd !important; }
+        @media (max-width: 768px) {
+            #map { height: 290px; }
+            .header-card h2 { font-size: 1.25rem; }
+        }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid px-2 px-md-4 py-2 py-md-3">
+    <!-- COMPACT TOP BAR -->
+    <div class="compact-topbar d-flex flex-wrap justify-content-between align-items-center gap-2 no-print">
+        <div class="d-flex align-items-center gap-2">
+            <i class="fas fa-route"></i>
+            <span class="fw-bold small">Kalkulator Logistik & Ongkir</span>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-1">
+            <button class="btn btn-warning btn-sm py-0 px-2 fw-bold text-dark" onclick="resetAllForNewShipment()" title="Input Baru (Reset All)"><i class="fas fa-file-circle-plus"></i><span class="d-none d-sm-inline ms-1">Reset All</span></button>
+            <button class="btn btn-light btn-sm py-0 px-2 fw-bold text-dark" onclick="sendToSpreadsheet()" title="Kirim ke Spreadsheet"><i class="fas fa-cloud-upload-alt"></i><span class="d-none d-sm-inline ms-1">Simpan</span></button>
+            <button class="btn btn-danger btn-sm py-0 px-2" onclick="exportRencanaPengirimanPDF()" title="PDF"><i class="fas fa-file-pdf"></i></button>
+            <button class="btn btn-success btn-sm py-0 px-2" onclick="exportToExcel()" title="Excel"><i class="fas fa-file-excel"></i></button>
+            <button class="btn btn-info btn-sm py-0 px-2 text-dark fw-bold" onclick="scrollToDbSection()" title="Database"><i class="fas fa-database"></i></button>
+            <button type="button" class="btn btn-outline-light btn-sm py-0 px-2" id="btnToggleHeader" onclick="toggleHeaderBanner()"><i class="fas fa-chevron-down me-1"></i>Header</button>
+        </div>
+    </div>
+
+    <!-- HEADER BANNER OPSIONAL (DEFAULT HIDE SAAT LOADING) -->
+    <div id="mainHeaderCard" class="header-card text-center d-none">
+        <img src="https://grandmitra.com/wp-content/uploads/2024/09/gm-1536x328.png" alt="Logo Grand Mitra" style="max-height: 46px; margin-bottom: 8px;">
+        <h2 class="mb-1"><i class="fas fa-route me-2"></i> Kalkulator Tonase, MyMaps Multi-Stop & Logistik</h2>
+        <p class="mb-2 small opacity-90">Base Point: Grand Mitra Bangunan (-6.0681908, 106.7077385) • Autosave LocalStorage & Database Spreadsheet</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2 no-print">
+            <button class="btn btn-warning btn-sm fw-bold text-dark" onclick="resetAllForNewShipment()"><i class="fas fa-file-circle-plus"></i> Input Pengiriman Baru (Reset All)</button>
+            <button class="btn btn-light btn-sm fw-bold text-dark" onclick="sendToSpreadsheet()"><i class="fas fa-cloud-upload-alt"></i> Kirim ke Spreadsheet</button>
+            <button class="btn btn-danger btn-sm" onclick="exportRencanaPengirimanPDF()"><i class="fas fa-file-pdf"></i> PDF Rencana Pengiriman</button>
+            <button class="btn btn-success btn-sm" onclick="exportToExcel()"><i class="fas fa-file-excel"></i> Ekspor Excel</button>
+            <button class="btn btn-info btn-sm text-dark fw-bold" onclick="scrollToDbSection()"><i class="fas fa-database"></i> Navigasi Database</button>
+            <a id="gmapsDirLink" href="#" target="_blank" class="btn btn-outline-light btn-sm"><i class="fas fa-map-marked-alt"></i> Google Maps</a>
+        </div>
+    </div>
+
+    <!-- IDENTITAS PENGIRIMAN, TANGGAL KIRIM, KODE UNIK & SYNC -->
+    <div class="card mb-3 no-print">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-3">
+                    <label class="small fw-bold">Nama Customer</label>
+                    <input type="text" id="customerName" class="form-control form-control-sm" placeholder="Contoh: Proyek PIK 2 / Pak Budi" oninput="saveAutosave()">
+                </div>
+                <div class="col-12 col-md-2">
+                    <label class="small fw-bold">Tanggal Kirim</label>
+                    <input type="date" id="deliveryDate" class="form-control form-control-sm" onchange="saveAutosave()">
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="small fw-bold">Kode Unik Pengiriman</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="shipmentCode" class="form-control fw-bold" placeholder="GM-20261228-XXXX" oninput="saveAutosave()">
+                        <button class="btn btn-outline-secondary" type="button" onclick="regenerateShipmentCode()" title="Generate kode baru"><i class="fas fa-rotate"></i></button>
+                        <button class="btn btn-outline-primary" type="button" onclick="inspectCodeDetail(document.getElementById('shipmentCode').value)" title="Lihat detail by kode unik"><i class="fas fa-search"></i> Detail</button>
+                    </div>
+                </div>
+                <div class="col-12 col-md-2">
+                    <label class="small fw-bold">Web App URL</label>
+                    <input type="url" id="sheetsWebhookUrl" class="form-control form-control-sm" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveAutosave()">
+                </div>
+                <div class="col-12 col-md-2 text-md-end">
+                    <span class="badge bg-secondary w-100 py-2" id="autosaveStatus"><i class="fas fa-check-circle me-1"></i>Autosave Aktif</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NAVIGASI DATABASE SPREADSHEET EKSISTING -->
+    <div class="card mb-3 no-print" id="dbNavSection">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 p-3">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-table me-2 text-success"></i>Navigasi Database Pengiriman (Spreadsheet)</h6>
+                <small class="text-muted" id="dbSyncStatus">Terbaru di atas • Klik <b>Kode Unik Pengiriman</b> untuk detail & edit.</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="text" id="dbSearchInput" class="form-control form-control-sm" style="width: 190px;" placeholder="Cari kode / customer / tgl..." oninput="dbPage=1; renderDbView();">
+                <select id="dbPageSizeSelect" class="form-select form-select-sm" style="width: auto;" onchange="dbPage=1; renderDbView();">
+                    <option value="5" selected>5 / hal</option>
+                    <option value="10">10 / hal</option>
+                    <option value="20">20 / hal</option>
+                    <option value="ALL">Semua</option>
+                </select>
+                <button class="btn btn-sm btn-outline-success" onclick="fetchDatabaseList(true)"><i class="fas fa-sync"></i> Refresh</button>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-dark" id="btnViewDbCard" onclick="setViewMode('db', 'card')"><i class="fas fa-grip"></i> Card</button>
+                    <button type="button" class="btn btn-outline-dark" id="btnViewDbTable" onclick="setViewMode('db', 'table')"><i class="fas fa-table"></i> Table</button>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleSecDb" onclick="toggleSection('db')" title="Hide / Unhide"><i class="fas fa-eye-slash"></i> Hide</button>
+            </div>
+        </div>
+        <div id="secBodyDb">
+            <div class="card-body p-2 p-md-3">
+                <div id="dbCardWrap" class="row g-2"></div>
+                <div id="dbTableWrap" class="table-responsive d-none">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0 small">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Kode Unik Pengiriman</th>
+                                <th>Nama Customer</th>
+                                <th>Tanggal Kirim</th>
+                                <th class="text-center">Item / Stop</th>
+                                <th>Rekomendasi Armada</th>
+                                <th>Update</th>
+                                <th class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dbTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                <small class="text-muted" id="dbPagingInfo">0 data</small>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary" id="dbPrevBtn" onclick="changeDbPage(-1)"><i class="fas fa-chevron-left"></i></button>
+                    <button class="btn btn-outline-secondary disabled" id="dbPageIndicator">1/1</button>
+                    <button class="btn btn-outline-secondary" id="dbNextBtn" onclick="changeDbPage(1)"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MYMAPS SECTION -->
+    <div class="card mb-3" id="mapNavSection">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 p-3">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="fas fa-map-location-dot text-primary me-2"></i>Peta Rute MyMaps (Single Route & Multi-Stop)</h6>
+                <small class="text-muted" id="routeStatusText">Drag baris/kartu Stop untuk mengubah urutan multi-point • Klik peta atau tambah titik.</small>
+            </div>
+            <div class="d-flex flex-wrap gap-1 gap-md-2 align-items-center no-print">
+                <div class="form-check form-switch me-1">
+                    <input class="form-check-input" type="checkbox" id="multiStopToggle" onchange="drawActiveRoute(); saveAutosave();">
+                    <label class="form-check-label small fw-bold" for="multiStopToggle">Multi-Stop</label>
+                </div>
+                <select id="tollGolongan" class="form-select form-select-sm" style="width: auto;" onchange="onGolonganChange()">
+                    <option value="GOL_I" selected>Tol Gol I</option>
+                    <option value="GOL_II_III">Tol Gol II/III</option>
+                </select>
+                <div class="input-group input-group-sm" style="width: auto;">
+                    <span class="input-group-text">Jam</span>
+                    <input type="time" id="departTime" class="form-control" value="08:00" onchange="recomputeETAs(); renderDestinations(); saveAutosave();">
+                </div>
+                <button class="btn btn-sm btn-outline-primary" type="button" onclick="optimizeStopOrder()"><i class="fas fa-wand-magic-sparkles"></i> Urutkan</button>
+                <span class="badge bg-dark">Lurus: <span id="straightKmDisplay">0.00</span> km</span>
+                <span class="badge bg-primary">Rute: <span id="roadKmDisplay">0.00</span> km</span>
+                <span class="badge bg-info text-dark">ETA Total: <span id="durationDisplay">0</span> mnt</span>
+                <span class="badge bg-success">Efisiensi: <span id="routeEffDisplay">0</span>%</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleSecMap" onclick="toggleSection('map')"><i class="fas fa-eye-slash"></i> Hide</button>
+            </div>
+        </div>
+        <div id="secBodyMap" class="card-body">
+            <div class="row g-2 mb-3 no-print">
+                <div class="col-12 col-lg-4">
+                    <label class="small fw-bold">1. Ketik Alamat Manual</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="addressSearch" class="form-control" placeholder="Contoh: PIK 2, Kosambi, Tangerang">
+                        <button class="btn btn-outline-primary" type="button" onclick="searchAddress()"><i class="fas fa-search"></i></button>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <label class="small fw-bold">2. Paste / Copy LatLong Tujuan</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="latLngInput" class="form-control" placeholder="-6.0640817, 106.6917733">
+                        <input type="text" id="destLabelInput" class="form-control" placeholder="Nama titik" style="max-width: 130px;">
+                        <button class="btn btn-primary" type="button" onclick="addDestFromInput()"><i class="fas fa-plus"></i></button>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-3">
+                    <label class="small fw-bold">3. Preset Tol Default & Arah</label>
+                    <div class="input-group input-group-sm">
+                        <select id="defaultTollPreset" class="form-select" onchange="applyDefaultTollPreset()"></select>
+                        <select id="tripDirection" class="form-select" style="max-width: 95px;" onchange="calculateTotal(); saveAutosave();">
+                            <option value="2" selected>PP (x2)</option>
+                            <option value="1">1 Arah</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <div id="mapWrapper"><div id="map"></div></div>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <div class="border rounded p-2 bg-light h-100 d-flex flex-column">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="small fw-bold"><i class="fas fa-list me-1"></i>Daftar Destination Point (Stop) <small class="text-muted fw-normal">(Drag untuk atur urutan)</small></span>
+                            <div class="d-flex gap-1 no-print">
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-outline-dark py-0" id="btnViewDestTable" onclick="setViewMode('dest', 'table')"><i class="fas fa-table"></i></button>
+                                    <button type="button" class="btn btn-outline-dark py-0" id="btnViewDestCard" onclick="setViewMode('dest', 'card')"><i class="fas fa-grip"></i></button>
+                                </div>
+                                <a id="gmapsDirLinkSecondary" href="#" target="_blank" class="btn btn-sm btn-outline-primary py-0" title="Buka di Google Maps"><i class="fas fa-map-marked-alt"></i></a>
+                                <button class="btn btn-sm btn-outline-secondary py-0" onclick="copyActiveCoords()"><i class="fas fa-copy"></i> Copy</button>
+                            </div>
+                        </div>
+                        <div id="destTableWrap" class="table-responsive flex-grow-1" style="max-height: 340px; overflow-y: auto;">
+                            <table class="table table-sm table-bordered bg-white mb-0 small" id="destTable">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th class="text-center no-print" style="width: 30px;"></th>
+                                        <th class="text-center">Stop</th>
+                                        <th>Titik Tujuan</th>
+                                        <th>Tol</th>
+                                        <th class="text-end">Tarif</th>
+                                        <th class="text-center">ETA</th>
+                                        <th class="no-print"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="destTableBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="destCardWrap" class="row g-2 d-none overflow-auto" style="max-height: 340px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MATERIAL & OPERASIONAL -->
+    <div class="row g-3">
+        <div class="col-12 col-lg-8">
+            <div class="card mb-3" id="matNavSection">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 p-3">
+                    <div>
+                        <h6 class="mb-0 fw-bold">Daftar Material Muatan <small class="text-muted fw-normal">(Terbaru di atas • Drag untuk urutkan)</small></h6>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-dark" id="btnViewMatTable" onclick="setViewMode('mat', 'table')"><i class="fas fa-table"></i> Table</button>
+                            <button type="button" class="btn btn-outline-dark" id="btnViewMatCard" onclick="setViewMode('mat', 'card')"><i class="fas fa-grip"></i> Card</button>
+                        </div>
+                        <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;" onchange="currentPage=1; renderMaterialTable(); saveAutosave();">
+                            <option value="5" selected>5 / hal</option>
+                            <option value="10">10 / hal</option>
+                            <option value="20">20 / hal</option>
+                            <option value="ALL">Semua</option>
+                        </select>
+                        <button class="btn btn-sm btn-primary" onclick="openItemModal()"><i class="fas fa-plus"></i> Tambah Item</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleSecMat" onclick="toggleSection('mat')"><i class="fas fa-eye-slash"></i> Hide</button>
+                    </div>
+                </div>
+                <div id="secBodyMat">
+                    <div id="matTableWrap" class="table-responsive">
+                        <table class="table align-middle mb-0 small" id="tonaseTable">
+                            <thead>
+                                <tr>
+                                    <th class="text-center no-print" style="width: 36px;"></th>
+                                    <th style="width: 45px;">No</th>
+                                    <th>Material</th>
+                                    <th class="text-center">Satuan</th>
+                                    <th class="text-center">Qty</th>
+                                    <th class="text-end">Total Kumulatif</th>
+                                    <th class="text-center no-print" style="width: 76px;">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="matCardWrap" class="row g-2 p-2 p-md-3 d-none"></div>
+                    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 no-print">
+                        <small class="text-muted" id="pagingInfo">0 item</small>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-secondary" id="prevPageBtn" onclick="changePage(-1)"><i class="fas fa-chevron-left"></i></button>
+                            <button class="btn btn-outline-secondary disabled" id="pageIndicator">1/1</button>
+                            <button class="btn btn-outline-secondary" id="nextPageBtn" onclick="changePage(1)"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card p-3 shadow-sm mb-3" id="paramNavSection">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-cog me-2"></i>Parameter Operasional & Biaya</h6>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 no-print" id="btnToggleSecParam" onclick="toggleSection('param')"><i class="fas fa-eye-slash"></i> Hide</button>
+                </div>
+                <div id="secBodyParam">
+                    <hr class="my-2">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="small fw-bold">Jarak Rute (KM):</label>
+                            <input type="number" id="jarakKm" class="form-control form-control-sm" value="0" step="0.01" oninput="calculateTotal(); saveAutosave();">
+                        </div>
+                        <div class="col-6">
+                            <label class="small fw-bold">Harga BBM/L:</label>
+                            <input type="number" id="hargaBBM" class="form-control form-control-sm" value="6800" oninput="calculateTotal(); saveAutosave();">
+                        </div>
+                        <div class="col-6">
+                            <label class="small fw-bold">Biaya Tol / Trip:</label>
+                            <input type="number" id="biayaTol" class="form-control form-control-sm" value="0" oninput="syncTolFromParameter()">
+                        </div>
+                        <div class="col-6">
+                            <label class="small fw-bold">Bongkar Tetap / Trip:</label>
+                            <input type="number" id="biayaKuli" class="form-control form-control-sm" value="50000" oninput="calculateTotal(); saveAutosave();">
+                        </div>
+                        <div class="col-12">
+                            <label class="small fw-bold">Tarif Bongkar Variabel (Rp / Ton / Trip):</label>
+                            <input type="number" id="tarifBongkarPerTon" class="form-control form-control-sm" value="25000" oninput="calculateTotal(); saveAutosave();">
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="result-box bg-dark mb-2">
+                            <span class="small opacity-75">Beban Muatan:</span><br>
+                            <span id="totalKgDisplay">0</span> kg | <span id="totalTonDisplay">0,00</span> Ton
+                        </div>
+                        <div class="result-box bg-primary mb-2">
+                            <span class="small opacity-75">Estimasi Volume:</span><br>
+                            <span id="totalM3Display">0.000</span> m³
+                        </div>
+                        <div class="result-box bg-success">
+                            <span class="small opacity-75">Rekomendasi Optimal:</span><br>
+                            <span id="optimalFleetText">Belum ada material</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ANALISIS ARMADA -->
+    <div class="card shadow-sm mt-1" id="fleetNavSection">
+        <div class="card-header bg-info text-white d-flex flex-wrap justify-content-between align-items-center gap-2 fw-bold">
+            <span><i class="fas fa-truck me-2"></i> Perbandingan Efisiensi Armada & Biaya</span>
+            <div class="d-flex gap-2 no-print">
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-light text-dark" id="btnViewFleetTable" onclick="setViewMode('fleet', 'table')"><i class="fas fa-table"></i> Table</button>
+                    <button type="button" class="btn btn-outline-light" id="btnViewFleetCard" onclick="setViewMode('fleet', 'card')"><i class="fas fa-grip"></i> Card</button>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-light" id="btnToggleSecFleet" onclick="toggleSection('fleet')"><i class="fas fa-eye-slash"></i> Hide</button>
+            </div>
+        </div>
+        <div id="secBodyFleet">
+            <div id="fleetTableWrap" class="table-responsive">
+                <table class="table table-bordered align-middle mb-0 small">
+                    <thead class="table-light text-center">
+                        <tr>
+                            <th>Armada</th>
+                            <th>Kapasitas</th>
+                            <th>Trip</th>
+                            <th>BBM</th>
+                            <th>Penyusutan</th>
+                            <th>Tol</th>
+                            <th>Bongkar</th>
+                            <th>Armada Sendiri</th>
+                            <th>Armada Sewa</th>
+                            <th>Efisiensi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="analysisBody"></tbody>
+                </table>
+            </div>
+            <div id="fleetCardWrap" class="row g-2 p-2 p-md-3 d-none"></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL FORM TAMBAH / EDIT BARANG -->
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title fw-bold" id="itemModalTitle"><i class="fas fa-box-open me-2"></i>Tambah Material Muatan</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editItemId">
+                <div class="btn-group w-100 mb-3" role="group">
+                    <input type="radio" class="btn-check" name="itemMode" id="modeCatalog" value="catalog" onchange="toggleModalMode()">
+                    <label class="btn btn-outline-primary btn-sm" for="modeCatalog">Pilih dari Daftar</label>
+                    <input type="radio" class="btn-check" name="itemMode" id="modeManual" value="manual" checked onchange="toggleModalMode()">
+                    <label class="btn btn-outline-primary btn-sm" for="modeManual">Input Manual</label>
+                </div>
+
+                <div id="catalogSection" class="d-none">
+                    <label class="form-label small fw-bold">Cari & Pilih Material</label>
+                    <input type="text" id="catalogFilter" class="form-control form-control-sm mb-2" placeholder="Ketik kata kunci (mis: SEMEN, GRANIT, BESI)..." oninput="filterCatalogOptions()">
+                    <select id="modalMaterialSelect" class="form-select form-select-sm" onchange="syncCatalogSpec()"></select>
+                    <div class="small text-muted mt-1" id="catalogSpecPreview">Berat: 0 kg | Volume: 0 m³</div>
+                </div>
+
+                <div id="manualSection">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Nama Material</label>
+                        <input type="text" id="modalManualName" class="form-control form-control-sm" placeholder="Contoh: Keramik 50x50">
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">Berat Satuan (kg)</label>
+                            <input type="number" id="modalManualWeight" class="form-control form-control-sm" step="0.01" min="0" value="1">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">Volume Satuan (m³)</label>
+                            <input type="number" id="modalManualVolume" class="form-control form-control-sm" step="0.001" min="0" value="1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <label class="form-label small fw-bold">Quantity (Qty)</label>
+                    <input type="number" id="modalQty" class="form-control form-control-sm" min="1" value="1">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveItemFromModal()"><i class="fas fa-check me-1"></i>Simpan ke Atas Tabel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DETAIL PENGIRIMAN -->
+<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h6 class="modal-title fw-bold"><i class="fas fa-file-invoice me-2"></i>Detail Pengiriman: <span id="detailCodeTitle">-</span></h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detailModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-primary btn-sm" id="detailLoadEditBtn"><i class="fas fa-pen me-1"></i>Muat ke Form & Edit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DEFAULT_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbykgXKrbNBKh_-HUfgqnTWyDJw1XwOIQW7z7liHLOFymbettci_WT3uzYLVHhGpGiyXZA/exec";
+    const STORAGE_AUTOSAVE_KEY = "gm_logistics_autosave_v10";
+    const STORAGE_HISTORY_KEY = "gm_logistics_history_v10";
+    const BASE_POINT = { name: "Grand Mitra Bangunan", lat: -6.0681908, lng: 106.7077385 };
+
+    const TOLL_PRESETS = [
+        { id: "NONE", label: "Non-Tol / Lokal", fees: { GOL_I: 0, GOL_II_III: 0 } },
+        { id: "PIK2", label: "PIK 2 – Kamal", fees: { GOL_I: 15000, GOL_II_III: 22500 } },
+        { id: "BANDARA", label: "Bandara Soetta", fees: { GOL_I: 25000, GOL_II_III: 37500 } },
+        { id: "JANGER", label: "Jakarta–Tangerang", fees: { GOL_I: 20000, GOL_II_III: 30000 } },
+        { id: "JORR_W1", label: "JORR W1 / W2", fees: { GOL_I: 28000, GOL_II_III: 42000 } },
+        { id: "CUSTOM", label: "Manual / Custom", fees: null }
+    ];
+
+    const materials = new Map([
+        ["TEHEL 25X25 UNO", [15, 0.02]], ["TEHEL 25X25 MASS", [15, 0.02]], ["TEHEL 25X40 UNO", [15, 0.02]],
+        ["TEHEL 25X40 MASS", [16, 0.02]], ["TEHEL 25X50 UNO", [16, 0.02]], ["TEHEL 30X60 UNO", [17, 0.03]],
+        ["TEHEL 40X40 ARW", [17, 0.02]], ["TEHEL 40X40 MASS", [17, 0.02]], ["TEHEL 40X40 SPECTRUM", [16, 0.02]],
+        ["TEHEL 50X50 LAGUNA", [20, 0.03]], ["TEHEL 50X50 UNO", [19, 0.03]], ["TEHEL 60X60 MASS", [28, 0.04]],
+        ["TEHEL 60X60 UMUM", [30, 0.04]], ["GRANIT 60X60 GRACE", [21, 0.04]], ["GRANIT 60X60 MOTIF", [28, 0.04]],
+        ["GRANIT 80X80", [44, 0.06]], ["GRANIT 120X60", [34, 0.05]], ["GRANIT 60X60 MAGIA", [32, 0.04]],
+        ["GRANIT 60X60 MAGIA2", [28, 0.04]], ["TEHEL 20X40", [16, 0.02]], ["BESI 6 SNI", [3, 0.005]],
+        ["BESI 8 SNI", [5, 0.006]], ["BESI 10 SNI", [7, 0.008]], ["BESI 12 SNI", [10, 0.01]],
+        ["BESI 13 ULIR SNI", [13, 0.012]], ["BESI 16 ULIR SNI", [19, 0.015]], ["BESI 19 ULIR SNI", [27, 0.02]],
+        ["TRIPLEKS 9 ML", [9, 0.03]], ["TRIPLEKS 6 ML", [6, 0.02]], ["TRIPLEKS 3 ML", [3, 0.01]],
+        ["KUKU TEHEL", [15, 0.01]], ["PAKU", [30, 0.02]], ["SKIMKOAT APLUS MERAH", [20, 0.02]],
+        ["SKIMKOAT YOSAMI", [20, 0.02]], ["CORNICE APLUS", [20, 0.03]], ["RAJA PLANK 20 CM", [10, 0.02]],
+        ["RAJA PLANK 30 CM", [15, 0.03]], ["SOKA JEMPOL", [3, 0.005]], ["SOKA APLUS", [2, 0.005]],
+        ["NOK SOKA", [1, 0.002]], ["HOLLO", [1, 0.01]], ["KAWAT BWG 18", [25, 0.02]],
+        ["KAWAT BWG NO 12", [50, 0.04]], ["PINTU GALVALUM", [8, 0.25]], ["PAKU SENG", [16, 0.02]],
+        ["SAMBUNGAN PIPA", [8, 0.05]], ["RAJA BOARD", [15.5, 0.05]], ["GYPSUM", [15, 0.05]],
+        ["PIPA 1/2 TRILIUN", [1, 0.01]], ["PIPA 3/4 TRILIUN", [1, 0.015]], ["PIPA 1 INCI TRILIUN", [1, 0.02]],
+        ["PIPA 1 1/4 AW TRILIUN", [2, 0.03]], ["PIPA 1 1/2 AW TRILIUN", [2, 0.04]], ["PIPA 2 AW TRILIUN", [3, 0.06]],
+        ["PIPA 2 1/2 AW TRILIUN", [4, 0.08]], ["PIPA 3 AW TRILIUN", [5, 0.10]], ["PIPA 4 AW TRILIUN", [9, 0.12]],
+        ["PIPA 1 1/4 D TRILIUN", [1, 0.03]], ["PIPA 1 1/2 D TRILIUN", [1, 0.04]], ["PIPA 2 D TRILIUN", [2, 0.06]],
+        ["PIPA 2 1/2 D TRILIUN", [2, 0.08]], ["PIPA 3 D TRILIUN", [3, 0.10]], ["PIPA 4 D TRILIUN", [5, 0.12]],
+        ["TALANG SENG", [16, 0.08]], ["BENDRAT", [20, 0.02]], ["TANKI 1,200", [21, 1.50]],
+        ["KLOSET JONGKOK", [9, 0.08]], ["GEROBAK", [20, 0.25]], ["SEMEN INSTANT", [25, 0.25]],
+        ["SEMEN KONVENSIONAL", [50, 0.03]]
+    ]);
+
+    const truckData = [
+        { name: "Gran Max / Blindvan", ton: 0.7, m3: 2, base: 85000, perKm: 4500, fuelRate: 0.08, wear: 300 },
+        { name: "Pick-up Bak / L300", ton: 1.5, m3: 4, base: 95000, perKm: 5000, fuelRate: 0.10, wear: 450 },
+        { name: "Pick-up Box", ton: 1.2, m3: 6, base: 110000, perKm: 5500, fuelRate: 0.11, wear: 480 },
+        { name: "CDE Engkel Bak", ton: 2.5, m3: 9, base: 240000, perKm: 7000, fuelRate: 0.14, wear: 800 },
+        { name: "CDE Engkel Box", ton: 2.2, m3: 10, base: 260000, perKm: 7500, fuelRate: 0.15, wear: 850 },
+        { name: "CDD Canter Double", ton: 4.5, m3: 14, base: 450000, perKm: 8500, fuelRate: 0.18, wear: 1200 },
+        { name: "CDD Long (Canter)", ton: 5.5, m3: 19, base: 550000, perKm: 9500, fuelRate: 0.20, wear: 1400 },
+        { name: "Fuso Engkel", ton: 8.0, m3: 24, base: 850000, perKm: 12000, fuelRate: 0.28, wear: 2000 },
+        { name: "Fuso Tronton", ton: 15.0, m3: 30, base: 1200000, perKm: 15000, fuelRate: 0.35, wear: 3000 },
+        { name: "Wingbox", ton: 20.0, m3: 45, base: 2200000, perKm: 18000, fuelRate: 0.40, wear: 4000 },
+        { name: "Trailer 20 Feet", ton: 20.0, m3: 33, base: 2500000, perKm: 20000, fuelRate: 0.45, wear: 5000 },
+        { name: "Trailer 40 Feet", ton: 30.0, m3: 60, base: 3500000, perKm: 25000, fuelRate: 0.55, wear: 6500 }
+    ];
+
+    let materialItems = [];
+    let currentPage = 1, dbPage = 1, draggedItemId = null, draggedDestId = null, itemModalInstance = null, detailModalInstance = null;
+
+    let destinations = [];
+    let activeDestId = null, map, destMarkers = [], straightLine = null, roadLine = null;
+    let lastStraightKm = 0, lastRoadKm = 0, lastDurationMin = 0, lastRouteEff = 0;
+    let lastOptimalText = "Belum ada material";
+    let lastComputedFleet = [];
+    let dbRecords = [];
+    let pendingDetailPayload = null;
+    let isHeaderVisible = false;
+
+    const isMobileDefault = window.innerWidth < 768;
+    const viewModes = {
+        db: 'card',
+        dest: isMobileDefault ? 'card' : 'table',
+        mat: isMobileDefault ? 'card' : 'table',
+        fleet: isMobileDefault ? 'card' : 'table'
+    };
+    const sectionHidden = { db: false, map: false, mat: false, param: false, fleet: false };
+
+    function toggleHeaderBanner() {
+        isHeaderVisible = !isHeaderVisible;
+        document.getElementById('mainHeaderCard')?.classList.toggle('d-none', !isHeaderVisible);
+        const btn = document.getElementById('btnToggleHeader');
+        if (btn) btn.innerHTML = isHeaderVisible ? '<i class="fas fa-chevron-up me-1"></i>Tutup Header' : '<i class="fas fa-chevron-down me-1"></i>Header';
+    }
+
+    function formatIDR(v) {
+        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v);
+    }
+    function getGolonganFee(preset) {
+        const gol = document.getElementById('tollGolongan').value || 'GOL_I';
+        return (!preset || !preset.fees) ? null : (preset.fees[gol] ?? preset.fees.GOL_I);
+    }
+    function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function todayISO() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function scrollToDbSection() {
+        if (sectionHidden.db) toggleSection('db');
+        document.getElementById('dbNavSection')?.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function toggleSection(sec) {
+        sectionHidden[sec] = !sectionHidden[sec];
+        const mapIds = {
+            db: ['secBodyDb', 'btnToggleSecDb'],
+            map: ['secBodyMap', 'btnToggleSecMap'],
+            mat: ['secBodyMat', 'btnToggleSecMat'],
+            param: ['secBodyParam', 'btnToggleSecParam'],
+            fleet: ['secBodyFleet', 'btnToggleSecFleet']
+        };
+        const [bodyId, btnId] = mapIds[sec];
+        const hidden = sectionHidden[sec];
+        document.getElementById(bodyId)?.classList.toggle('d-none', hidden);
+        const btn = document.getElementById(btnId);
+        if (btn) btn.innerHTML = hidden ? '<i class="fas fa-eye"></i> Unhide' : '<i class="fas fa-eye-slash"></i> Hide';
+        if (sec === 'map' && !hidden && map) setTimeout(() => map.invalidateSize(), 120);
+    }
+
+    function setViewMode(section, mode) {
+        viewModes[section] = mode;
+        const mapCfg = {
+            db: ['dbTableWrap', 'dbCardWrap', 'btnViewDbTable', 'btnViewDbCard', renderDbView],
+            dest: ['destTableWrap', 'destCardWrap', 'btnViewDestTable', 'btnViewDestCard', renderDestinations],
+            mat: ['matTableWrap', 'matCardWrap', 'btnViewMatTable', 'btnViewMatCard', renderMaterialTable],
+            fleet: ['fleetTableWrap', 'fleetCardWrap', 'btnViewFleetTable', 'btnViewFleetCard', renderFleetViews]
+        };
+        const [tblId, cardId, btnTblId, btnCardId, fn] = mapCfg[section];
+        document.getElementById(tblId).classList.toggle('d-none', mode !== 'table');
+        document.getElementById(cardId).classList.toggle('d-none', mode !== 'card');
+        document.getElementById(btnTblId).classList.toggle('active', mode === 'table');
+        document.getElementById(btnCardId).classList.toggle('active', mode === 'card');
+        fn();
+    }
+
+    function syncAllViewButtons() {
+        ['db', 'dest', 'mat', 'fleet'].forEach(sec => setViewMode(sec, viewModes[sec]));
+    }
+
+    function resetAllForNewShipment() {
+        if (!confirm("Reset semua data ke posisi kosong untuk input pengiriman baru? (Data yang sudah dikirim ke Spreadsheet tetap aman)")) return;
+        document.getElementById('customerName').value = '';
+        document.getElementById('deliveryDate').value = todayISO();
+        document.getElementById('shipmentCode').value = generateShipmentCode();
+        document.getElementById('multiStopToggle').checked = false;
+        document.getElementById('tollGolongan').value = 'GOL_I';
+        document.getElementById('departTime').value = '08:00';
+        document.getElementById('tripDirection').value = '2';
+        document.getElementById('jarakKm').value = '0';
+        document.getElementById('hargaBBM').value = '6800';
+        document.getElementById('biayaTol').value = '0';
+        document.getElementById('biayaKuli').value = '50000';
+        document.getElementById('tarifBongkarPerTon').value = '25000';
+
+        materialItems = [];
+        destinations = [];
+        activeDestId = null;
+        currentPage = 1;
+        lastStraightKm = 0;
+        lastRoadKm = 0;
+        lastDurationMin = 0;
+        lastRouteEff = 0;
+
+        document.getElementById('straightKmDisplay').textContent = '0.00';
+        document.getElementById('roadKmDisplay').textContent = '0.00';
+        document.getElementById('durationDisplay').textContent = '0';
+        document.getElementById('routeEffDisplay').textContent = '0';
+        document.getElementById('routeStatusText').textContent = 'Kosong • Klik peta atau tambah titik tujuan untuk memulai.';
+
+        initTollPresetDropdown();
+        renderMaterialTable();
+        renderDestinations();
+        calculateTotal();
+        if (map) {
+            if (straightLine) { map.removeLayer(straightLine); straightLine = null; }
+            if (roadLine) { map.removeLayer(roadLine); roadLine = null; }
+            map.setView([BASE_POINT.lat, BASE_POINT.lng], 12);
+        }
+        saveAutosave();
+    }
+
+    function generateShipmentCode() {
+        const d = new Date();
+        const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+        return `GM-${ymd}-${rand}`;
+    }
+    function regenerateShipmentCode() {
+        document.getElementById('shipmentCode').value = generateShipmentCode();
+        saveAutosave();
+    }
+
+    function buildPayload() {
+        return {
+            shipmentCode: (document.getElementById('shipmentCode').value || '').trim() || generateShipmentCode(),
+            customerName: (document.getElementById('customerName').value || '').trim() || 'Customer Umum',
+            deliveryDate: document.getElementById('deliveryDate').value || todayISO(),
+            sheetsWebhookUrl: (document.getElementById('sheetsWebhookUrl').value || '').trim() || DEFAULT_SHEETS_WEBHOOK_URL,
+            updatedAt: new Date().toISOString(),
+            multiStop: document.getElementById('multiStopToggle').checked,
+            tollGolongan: document.getElementById('tollGolongan').value,
+            departTime: document.getElementById('departTime').value,
+            tripDirection: document.getElementById('tripDirection').value,
+            pageSize: document.getElementById('pageSizeSelect').value,
+            params: {
+                jarakKm: parseFloat(document.getElementById('jarakKm').value) || 0,
+                hargaBBM: parseFloat(document.getElementById('hargaBBM').value) || 0,
+                biayaTol: parseFloat(document.getElementById('biayaTol').value) || 0,
+                biayaKuli: parseFloat(document.getElementById('biayaKuli').value) || 0,
+                tarifBongkarPerTon: parseFloat(document.getElementById('tarifBongkarPerTon').value) || 0
+            },
+            summary: {
+                totalKg: document.getElementById('totalKgDisplay').textContent,
+                totalTon: document.getElementById('totalTonDisplay').textContent,
+                totalM3: document.getElementById('totalM3Display').textContent,
+                straightKm: lastStraightKm,
+                roadKm: lastRoadKm,
+                durationMin: lastDurationMin,
+                routeEff: lastRouteEff,
+                optimalFleet: lastOptimalText
+            },
+            activeDestId,
+            destinations,
+            materialItems
+        };
+    }
+
+    function saveAutosave() {
+        try {
+            const payload = buildPayload();
+            localStorage.setItem(STORAGE_AUTOSAVE_KEY, JSON.stringify(payload));
+            const st = document.getElementById('autosaveStatus');
+            if (st) st.innerHTML = `<i class="fas fa-check-circle me-1"></i>Tersimpan ${new Date().toLocaleTimeString('id-ID')}`;
+        } catch (e) {}
+    }
+
+    function loadAutosave() {
+        document.getElementById('sheetsWebhookUrl').value = DEFAULT_SHEETS_WEBHOOK_URL;
+        document.getElementById('deliveryDate').value = todayISO();
+        try {
+            const raw = localStorage.getItem(STORAGE_AUTOSAVE_KEY);
+            if (!raw) {
+                document.getElementById('shipmentCode').value = generateShipmentCode();
+                return;
+            }
+            applyPayload(JSON.parse(raw), false);
+        } catch (e) {
+            document.getElementById('shipmentCode').value = generateShipmentCode();
+        }
+    }
+
+    function applyPayload(data, redrawMap = true) {
+        if (!data) return;
+        document.getElementById('shipmentCode').value = data.shipmentCode || generateShipmentCode();
+        document.getElementById('customerName').value = data.customerName || '';
+        document.getElementById('deliveryDate').value = data.deliveryDate || todayISO();
+        document.getElementById('sheetsWebhookUrl').value = data.sheetsWebhookUrl || DEFAULT_SHEETS_WEBHOOK_URL;
+        document.getElementById('multiStopToggle').checked = Boolean(data.multiStop);
+        if (data.tollGolongan) document.getElementById('tollGolongan').value = data.tollGolongan;
+        if (data.departTime) document.getElementById('departTime').value = data.departTime;
+        if (data.tripDirection) document.getElementById('tripDirection').value = data.tripDirection;
+        if (data.pageSize) document.getElementById('pageSizeSelect').value = data.pageSize;
+
+        if (data.params) {
+            document.getElementById('jarakKm').value = data.params.jarakKm ?? 0;
+            document.getElementById('hargaBBM').value = data.params.hargaBBM ?? 6800;
+            document.getElementById('biayaTol').value = data.params.biayaTol ?? 0;
+            document.getElementById('biayaKuli').value = data.params.biayaKuli ?? 50000;
+            document.getElementById('tarifBongkarPerTon').value = data.params.tarifBongkarPerTon ?? 25000;
+        }
+        materialItems = Array.isArray(data.materialItems) ? data.materialItems : [];
+        destinations = Array.isArray(data.destinations) ? data.destinations : [];
+        activeDestId = destinations.length ? (data.activeDestId || destinations[0].id) : null;
+
+        initTollPresetDropdown();
+        renderMaterialTable();
+        renderDestinations();
+        calculateTotal();
+        if (redrawMap && map) drawActiveRoute();
+    }
+
+    function saveToLocalHistory(payload) {
+        const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+        const idx = list.findIndex(x => x.shipmentCode === payload.shipmentCode);
+        if (idx > -1) list[idx] = payload;
+        else list.unshift(payload);
+        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list.slice(0, 200)));
+    }
+
+    async function sendToSpreadsheet() {
+        const payload = buildPayload();
+        saveToLocalHistory(payload);
+        saveAutosave();
+        fetchDatabaseList(false);
+
+        const url = payload.sheetsWebhookUrl;
+        if (!url) return alert(`Data tersimpan di LocalStorage dengan kode ${payload.shipmentCode}.`);
+        try {
+            await fetch(url, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            alert(`Terkirim ke Spreadsheet! Kode: ${payload.shipmentCode} | Tanggal Kirim: ${payload.deliveryDate}`);
+            setTimeout(() => fetchDatabaseList(false), 1200);
+        } catch (err) {
+            alert("Gagal mengirim ke Spreadsheet (data tetap aman di LocalStorage).");
+        }
+    }
+
+    async function fetchDatabaseList(showAlert = false) {
+        const url = (document.getElementById('sheetsWebhookUrl').value || '').trim() || DEFAULT_SHEETS_WEBHOOK_URL;
+        const localList = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]').map(x => ({
+            shipmentCode: x.shipmentCode,
+            customerName: x.customerName || 'Customer Umum',
+            deliveryDate: x.deliveryDate || '-',
+            itemCount: (x.materialItems || []).length,
+            stopCount: (x.destinations || []).length,
+            optimalFleet: x.summary?.optimalFleet || '-',
+            updatedAt: x.updatedAt || '',
+            source: 'local'
+        }));
+
+        try {
+            const res = await fetch(`${url}?list=1&limit=100`);
+            const json = await res.json();
+            if (json && json.ok && Array.isArray(json.items)) {
+                const merged = new Map();
+                localList.forEach(item => merged.set(item.shipmentCode.toLowerCase(), item));
+                json.items.forEach(item => {
+                    const key = (item.shipmentCode || '').toLowerCase();
+                    const existing = merged.get(key);
+                    merged.set(key, {
+                        ...item,
+                        deliveryDate: item.deliveryDate || existing?.deliveryDate || '-',
+                        source: 'sheet'
+                    });
+                });
+                dbRecords = Array.from(merged.values());
+                document.getElementById('dbSyncStatus').innerHTML = `<span class="text-success fw-bold">Sinkron Spreadsheet</span> (${json.items.length} baris • Terbaru di atas)`;
+                dbPage = 1;
+                renderDbView();
+                if (showAlert) alert("Daftar database berhasil disinkronkan dari Spreadsheet.");
+                return;
+            }
+        } catch (e) {}
+
+        dbRecords = localList;
+        document.getElementById('dbSyncStatus').textContent = `Mode Lokal (${dbRecords.length} data • Terbaru di atas)`;
+        dbPage = 1;
+        renderDbView();
+        if (showAlert) alert("Menampilkan data dari riwayat lokal.");
+    }
+
+    function changeDbPage(delta) {
+        dbPage = Math.max(1, dbPage + delta);
+        renderDbView();
+    }
+
+    function renderDbView() {
+        const q = (document.getElementById('dbSearchInput').value || '').trim().toLowerCase();
+        const sorted = [...dbRecords].sort((a, b) => (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0));
+
+        const filtered = sorted.filter(r =>
+            !q ||
+            (r.shipmentCode || '').toLowerCase().includes(q) ||
+            (r.customerName || '').toLowerCase().includes(q) ||
+            (r.deliveryDate || '').toLowerCase().includes(q)
+        );
+
+        const pageSizeVal = document.getElementById('dbPageSizeSelect').value;
+        const total = filtered.length;
+        const pageSize = pageSizeVal === 'ALL' ? Math.max(1, total) : Number(pageSizeVal);
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        if (dbPage > totalPages) dbPage = totalPages;
+        const start = (dbPage - 1) * pageSize;
+        const sliced = pageSizeVal === 'ALL' ? filtered : filtered.slice(start, start + pageSize);
+
+        const tbody = document.getElementById('dbTableBody');
+        const cardWrap = document.getElementById('dbCardWrap');
+        tbody.innerHTML = '';
+        cardWrap.innerHTML = '';
+
+        if (!sliced.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada data pengiriman.</td></tr>';
+            cardWrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Belum ada data pengiriman.</div>';
+        } else {
+            sliced.forEach(r => {
+                const code = r.shipmentCode || '-';
+                const cust = r.customerName || 'Customer Umum';
+                const tgl = r.deliveryDate || '-';
+                const upd = r.updatedAt ? new Date(r.updatedAt).toLocaleString('id-ID') : '-';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><button type="button" class="code-link" onclick="inspectCodeDetail('${code}')">${code}</button></td>
+                    <td><b>${cust}</b></td>
+                    <td>${tgl}</td>
+                    <td class="text-center">${r.itemCount ?? 0} item / ${r.stopCount ?? 0} stop</td>
+                    <td>${r.optimalFleet || '-'}</td>
+                    <td>${upd}</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick="inspectCodeDetail('${code}')">Detail</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                const col = document.createElement('div');
+                col.className = 'col-12 col-md-6 col-xl-4';
+                col.innerHTML = `
+                    <div class="card border h-100">
+                        <div class="card-body p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <button type="button" class="code-link fs-6" onclick="inspectCodeDetail('${code}')">${code}</button>
+                                <span class="badge bg-light text-dark border">${tgl}</span>
+                            </div>
+                            <div class="fw-bold mb-1">${cust}</div>
+                            <div class="small text-muted mb-2">${r.itemCount ?? 0} item • ${r.stopCount ?? 0} stop • ${upd}</div>
+                            <div class="small text-success fw-semibold">${r.optimalFleet || '-'}</div>
+                        </div>
+                    </div>
+                `;
+                cardWrap.appendChild(col);
+            });
+        }
+
+        document.getElementById('dbPagingInfo').textContent = `Menampilkan ${sliced.length} dari ${total} data (terbaru di atas)`;
+        document.getElementById('dbPageIndicator').textContent = `${dbPage}/${totalPages}`;
+        document.getElementById('dbPrevBtn').disabled = dbPage <= 1;
+        document.getElementById('dbNextBtn').disabled = dbPage >= totalPages;
+    }
+
+    async function inspectCodeDetail(code) {
+        const cleanCode = String(code || '').trim();
+        if (!cleanCode) return alert("Kode unik pengiriman kosong.");
+
+        const url = (document.getElementById('sheetsWebhookUrl').value || '').trim() || DEFAULT_SHEETS_WEBHOOK_URL;
+        let payload = null;
+
+        try {
+            const res = await fetch(`${url}?code=${encodeURIComponent(cleanCode)}`);
+            const json = await res.json();
+            if (json && json.ok && json.data) {
+                payload = {
+                    ...json.data,
+                    shipmentCode: json.data.shipmentCode || json.shipmentCode || cleanCode,
+                    customerName: json.data.customerName || json.customerName || 'Customer Umum',
+                    deliveryDate: json.data.deliveryDate || json.deliveryDate || '-',
+                    updatedAt: json.data.updatedAt || json.updatedAt || ''
+                };
+                saveToLocalHistory(payload);
+            }
+        } catch (e) {}
+
+        if (!payload) {
+            const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+            payload = list.find(x => (x.shipmentCode || '').toLowerCase() === cleanCode.toLowerCase()) || null;
+        }
+
+        if (!payload) return alert(`Detail kode ${cleanCode} tidak ditemukan di Spreadsheet maupun riwayat lokal.`);
+
+        pendingDetailPayload = payload;
+        document.getElementById('detailCodeTitle').textContent = payload.shipmentCode;
+
+        const stopsHtml = (payload.destinations || []).map((d, i) =>
+            `<tr><td>#${i + 1}</td><td>${d.name}</td><td>${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}</td><td>${formatIDR(d.tolPerTrip || 0)}</td><td>${d.eta || '-'}</td></tr>`
+        ).join('') || '<tr><td colspan="5" class="text-center text-muted">-</td></tr>';
+
+        const matsHtml = (payload.materialItems || []).map((m, i) =>
+            `<tr><td>${i + 1}</td><td>${m.name}</td><td class="text-center">${m.qty}</td><td class="text-end">${((m.weight || 0) * (m.qty || 0)).toLocaleString('id-ID')} kg</td><td class="text-end">${((m.volume || 0) * (m.qty || 0)).toFixed(3)} m³</td></tr>`
+        ).join('') || '<tr><td colspan="5" class="text-center text-muted">-</td></tr>';
+
+        document.getElementById('detailModalBody').innerHTML = `
+            <div class="row g-2 mb-3 small">
+                <div class="col-6 col-md-4"><b>Nama Customer:</b><br>${payload.customerName || '-'}</div>
+                <div class="col-6 col-md-4"><b>Tanggal Kirim:</b><br>${payload.deliveryDate || '-'}</div>
+                <div class="col-12 col-md-4"><b>Rekomendasi:</b><br><span class="text-success fw-bold">${payload.summary?.optimalFleet || '-'}</span></div>
+            </div>
+            <h6 class="fw-bold small">Destination Point (Stop)</h6>
+            <div class="table-responsive mb-3">
+                <table class="table table-sm table-bordered small mb-0">
+                    <thead class="table-light"><tr><th>Seq</th><th>Tujuan</th><th>Koordinat</th><th>Tol</th><th>ETA</th></tr></thead>
+                    <tbody>${stopsHtml}</tbody>
+                </table>
+            </div>
+            <h6 class="fw-bold small">Daftar Material</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered small mb-0">
+                    <thead class="table-light"><tr><th>No</th><th>Material</th><th class="text-center">Qty</th><th class="text-end">Berat</th><th class="text-end">Volume</th></tr></thead>
+                    <tbody>${matsHtml}</tbody>
+                </table>
+            </div>
+        `;
+
+        document.getElementById('detailLoadEditBtn').onclick = () => {
+            if (!pendingDetailPayload) return;
+            applyPayload(pendingDetailPayload, true);
+            saveAutosave();
+            detailModalInstance.hide();
+        };
+        detailModalInstance.show();
+    }
+
+    // MODAL & MATERIAL CRUD (DEFAULT INPUT MANUAL, BERAT 1, VOLUME 1)
+    function openItemModal(itemId = null) {
+        filterCatalogOptions();
+        document.getElementById('editItemId').value = itemId ?? '';
+        if (itemId !== null) {
+            const item = materialItems.find(m => m.id === itemId);
+            if (!item) return;
+            document.getElementById('itemModalTitle').innerHTML = '<i class="fas fa-pen me-2"></i>Edit Material Muatan';
+            if (item.isManual) {
+                document.getElementById('modeManual').checked = true;
+                document.getElementById('modalManualName').value = item.name;
+                document.getElementById('modalManualWeight').value = item.weight;
+                document.getElementById('modalManualVolume').value = item.volume;
+            } else {
+                document.getElementById('modeCatalog').checked = true;
+                document.getElementById('modalMaterialSelect').value = item.name;
+            }
+            document.getElementById('modalQty').value = item.qty;
+        } else {
+            document.getElementById('itemModalTitle').innerHTML = '<i class="fas fa-box-open me-2"></i>Tambah Material Muatan';
+            document.getElementById('modeManual').checked = true;
+            document.getElementById('catalogFilter').value = '';
+            filterCatalogOptions();
+            document.getElementById('modalManualName').value = '';
+            document.getElementById('modalManualWeight').value = '1';
+            document.getElementById('modalManualVolume').value = '1';
+            document.getElementById('modalQty').value = '1';
+        }
+        toggleModalMode();
+        syncCatalogSpec();
+        itemModalInstance.show();
+    }
+    function toggleModalMode() {
+        const isManual = document.getElementById('modeManual').checked;
+        document.getElementById('catalogSection').classList.toggle('d-none', isManual);
+        document.getElementById('manualSection').classList.toggle('d-none', !isManual);
+    }
+    function filterCatalogOptions() {
+        const q = (document.getElementById('catalogFilter').value || '').toUpperCase();
+        const sel = document.getElementById('modalMaterialSelect');
+        sel.innerHTML = Array.from(materials.keys()).filter(k => k.includes(q)).map(k => `<option value="${k}">${k}</option>`).join('');
+        syncCatalogSpec();
+    }
+    function syncCatalogSpec() {
+        const spec = materials.get(document.getElementById('modalMaterialSelect').value) || [0, 0];
+        document.getElementById('catalogSpecPreview').textContent = `Berat: ${spec[0]} kg | Volume: ${spec[1]} m³`;
+    }
+    function saveItemFromModal() {
+        const editId = document.getElementById('editItemId').value;
+        const isManual = document.getElementById('modeManual').checked;
+        const qty = Math.max(1, parseFloat(document.getElementById('modalQty').value) || 1);
+        let name, weight, volume;
+        if (isManual) {
+            name = (document.getElementById('modalManualName').value || '').trim() || 'Material Manual';
+            weight = Math.max(0, parseFloat(document.getElementById('modalManualWeight').value) || 0);
+            volume = Math.max(0, parseFloat(document.getElementById('modalManualVolume').value) || 0);
+        } else {
+            name = document.getElementById('modalMaterialSelect').value;
+            [weight, volume] = materials.get(name) || [0, 0];
+        }
+        if (editId) {
+            const idx = materialItems.findIndex(m => m.id === Number(editId));
+            if (idx > -1) materialItems[idx] = { ...materialItems[idx], name, weight, volume, qty, isManual };
+        } else {
+            materialItems.unshift({ id: Date.now(), name, weight, volume, qty, isManual });
+            currentPage = 1;
+        }
+        itemModalInstance.hide();
+        renderMaterialTable();
+        calculateTotal();
+        saveAutosave();
+    }
+    function deleteMaterialItem(id) {
+        materialItems = materialItems.filter(m => m.id !== id);
+        renderMaterialTable(); calculateTotal(); saveAutosave();
+    }
+    function renderMaterialTable() {
+        const tbody = document.getElementById('tableBody');
+        const cardWrap = document.getElementById('matCardWrap');
+        const pageSizeVal = document.getElementById('pageSizeSelect').value;
+        const total = materialItems.length;
+        const pageSize = pageSizeVal === 'ALL' ? Math.max(1, total) : Number(pageSizeVal);
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+        const start = (currentPage - 1) * pageSize;
+        const sliced = pageSizeVal === 'ALL' ? materialItems : materialItems.slice(start, start + pageSize);
+
+        tbody.innerHTML = '';
+        cardWrap.innerHTML = '';
+        if (!sliced.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Kosong • Klik "Tambah Item" untuk input material.</td></tr>';
+            cardWrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Kosong • Klik "Tambah Item" untuk input material.</div>';
+        } else {
+            sliced.forEach((item, idx) => {
+                const totKg = (item.weight * item.qty).toLocaleString('id-ID');
+                const totM3 = (item.volume * item.qty).toFixed(3);
+                const tr = document.createElement('tr');
+                tr.draggable = true; tr.dataset.id = item.id;
+                tr.addEventListener('dragstart', onDragStart); tr.addEventListener('dragover', onDragOver);
+                tr.addEventListener('dragleave', onDragLeave); tr.addEventListener('drop', onDrop); tr.addEventListener('dragend', onDragEnd);
+                tr.innerHTML = `
+                    <td class="text-center drag-handle no-print"><i class="fas fa-grip-vertical"></i></td>
+                    <td class="fw-bold">${start + idx + 1}</td>
+                    <td><b>${item.name}</b> ${item.isManual ? '<span class="badge bg-secondary">Manual</span>' : ''}</td>
+                    <td class="text-center">${item.weight}kg / ${item.volume}m³</td>
+                    <td class="text-center">${item.qty}</td>
+                    <td class="text-end fw-bold"><div>${totKg} kg</div><div class="text-muted" style="font-size:11px;">${totM3} m³</div></td>
+                    <td class="text-center no-print">
+                        <button class="btn btn-sm btn-outline-primary py-0 px-1" onclick="openItemModal(${item.id})"><i class="fas fa-pen"></i></button>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteMaterialItem(${item.id})"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                const col = document.createElement('div');
+                col.className = 'col-12 col-sm-6';
+                col.innerHTML = `
+                    <div class="card border h-100">
+                        <div class="card-body p-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="fw-bold">#${start + idx + 1} • ${item.name}</div>
+                                <span class="badge bg-primary">Qty: ${item.qty}</span>
+                            </div>
+                            <div class="small text-muted mt-1">Satuan: ${item.weight} kg / ${item.volume} m³</div>
+                            <div class="small fw-bold mt-1">Total: ${totKg} kg • ${totM3} m³</div>
+                            <div class="d-flex gap-2 mt-2 no-print">
+                                <button class="btn btn-sm btn-outline-primary py-0" onclick="openItemModal(${item.id})"><i class="fas fa-pen"></i> Edit</button>
+                                <button class="btn btn-sm btn-outline-danger py-0" onclick="deleteMaterialItem(${item.id})"><i class="fas fa-trash"></i> Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                cardWrap.appendChild(col);
+            });
+        }
+        document.getElementById('pagingInfo').textContent = `Menampilkan ${sliced.length} dari ${total} item`;
+        document.getElementById('pageIndicator').textContent = `${currentPage}/${totalPages}`;
+        document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+        document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+    }
+    function changePage(delta) { currentPage = Math.max(1, currentPage + delta); renderMaterialTable(); }
+    function onDragStart(e) { draggedItemId = Number(this.dataset.id); this.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; }
+    function onDragOver(e) { e.preventDefault(); this.classList.add('drag-over'); }
+    function onDragLeave() { this.classList.remove('drag-over'); }
+    function onDrop(e) {
+        e.preventDefault(); this.classList.remove('drag-over');
+        const targetId = Number(this.dataset.id);
+        if (!draggedItemId || draggedItemId === targetId) return;
+        const fromIdx = materialItems.findIndex(m => m.id === draggedItemId);
+        const toIdx = materialItems.findIndex(m => m.id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+        const [moved] = materialItems.splice(fromIdx, 1);
+        materialItems.splice(toIdx, 0, moved);
+        renderMaterialTable(); saveAutosave();
+    }
+    function onDragEnd() { draggedItemId = null; document.querySelectorAll('#tableBody tr').forEach(r => r.classList.remove('dragging', 'drag-over')); }
+
+    // DRAG & DROP DESTINATION POINT (STOP)
+    function onDestDragStart(e) {
+        draggedDestId = Number(this.dataset.id);
+        this.classList.add('dragging');
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    }
+    function onDestDragOver(e) { e.preventDefault(); this.classList.add('drag-over'); }
+    function onDestDragLeave() { this.classList.remove('drag-over'); }
+    function onDestDrop(e) {
+        e.preventDefault();
+        this.classList.remove('drag-over');
+        const targetId = Number(this.dataset.id);
+        if (!draggedDestId || draggedDestId === targetId) return;
+        const fromIdx = destinations.findIndex(d => d.id === draggedDestId);
+        const toIdx = destinations.findIndex(d => d.id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+        const [moved] = destinations.splice(fromIdx, 1);
+        destinations.splice(toIdx, 0, moved);
+        renderDestinations(); drawActiveRoute(); saveAutosave();
+    }
+    function onDestDragEnd() { draggedDestId = null; document.querySelectorAll('#destTableBody tr, #destCardWrap > div').forEach(el => el.classList.remove('dragging', 'drag-over')); }
+
+    // MAP & DESTINATIONS
+    function initTollPresetDropdown() {
+        const sel = document.getElementById('defaultTollPreset');
+        sel.innerHTML = TOLL_PRESETS.filter(p => p.fees !== null).map(p => `<option value="${p.id}">${p.label} (${formatIDR(getGolonganFee(p))})</option>`).join('');
+        sel.value = "PIK2";
+    }
+    function onGolonganChange() {
+        destinations.forEach(d => { if (d.tollId !== "CUSTOM") { const fee = getGolonganFee(TOLL_PRESETS.find(p => p.id === d.tollId)); if (fee !== null) d.tolPerTrip = fee; } });
+        initTollPresetDropdown(); renderDestinations(); calculateTotal(); saveAutosave();
+    }
+    function applyDefaultTollPreset() {
+        const preset = TOLL_PRESETS.find(p => p.id === document.getElementById('defaultTollPreset').value);
+        const fee = getGolonganFee(preset); if (fee === null) return;
+        const active = destinations.find(d => d.id === activeDestId);
+        if (active) { active.tollId = preset.id; active.tolPerTrip = fee; renderDestinations(); calculateTotal(); saveAutosave(); }
+    }
+    function initMap() {
+        map = L.map('map', { preferCanvas: true }).setView([BASE_POINT.lat, BASE_POINT.lng], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', crossOrigin: true }).addTo(map);
+        L.circleMarker([BASE_POINT.lat, BASE_POINT.lng], { radius: 9, color: '#0f172a', weight: 3, fillColor: '#f59e0b', fillOpacity: 1 }).addTo(map).bindPopup(`<b>${BASE_POINT.name}</b>`);
+        map.on('click', (e) => {
+            const preset = TOLL_PRESETS.find(p => p.id === document.getElementById('defaultTollPreset').value) || TOLL_PRESETS[1];
+            const newDest = { id: Date.now(), name: `Titik Klik #${destinations.length + 1}`, lat: Number(e.latlng.lat.toFixed(7)), lng: Number(e.latlng.lng.toFixed(7)), tollId: preset.id, tolPerTrip: getGolonganFee(preset) ?? 15000, dwellMin: 20, selected: true, eta: "-" };
+            destinations.push(newDest); activeDestId = newDest.id;
+            renderDestinations(); drawActiveRoute(); saveAutosave();
+        });
+        renderDestinations();
+        if (destinations.length) drawActiveRoute();
+    }
+    function renderDestinations() {
+        const tbody = document.getElementById('destTableBody');
+        const cardWrap = document.getElementById('destCardWrap');
+        tbody.innerHTML = '';
+        cardWrap.innerHTML = '';
+        destMarkers.forEach(m => map && map.removeLayer(m)); destMarkers = [];
+
+        if (!destinations.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Kosong • Klik peta atau input koordinat tujuan.</td></tr>';
+            cardWrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Kosong • Klik peta atau input koordinat tujuan.</div>';
+            const gUrl = `https://www.google.com/maps/search/?api=1&query=${BASE_POINT.lat},${BASE_POINT.lng}`;
+            if (document.getElementById('gmapsDirLink')) document.getElementById('gmapsDirLink').href = gUrl;
+            if (document.getElementById('gmapsDirLinkSecondary')) document.getElementById('gmapsDirLinkSecondary').href = gUrl;
+            return;
+        }
+
+        destinations.forEach((d, idx) => {
+            if (map) {
+                const marker = L.marker([d.lat, d.lng]).addTo(map).bindPopup(`<b>#${idx + 1} ${d.name}</b><br>ETA: ${d.eta || '-'}`).on('click', () => selectDestination(d.id));
+                destMarkers.push(marker);
+            }
+            const presetOptions = TOLL_PRESETS.map(p => { const fee = getGolonganFee(p); return `<option value="${p.id}" ${d.tollId === p.id ? 'selected' : ''}>${p.label}${fee !== null ? ` (${formatIDR(fee)})` : ''}</option>`; }).join('');
+            const isActive = d.id === activeDestId;
+
+            const tr = document.createElement('tr');
+            tr.className = `dest-row ${isActive ? 'active-dest' : ''}`;
+            tr.draggable = true; tr.dataset.id = d.id;
+            tr.addEventListener('dragstart', onDestDragStart); tr.addEventListener('dragover', onDestDragOver);
+            tr.addEventListener('dragleave', onDestDragLeave); tr.addEventListener('drop', onDestDrop); tr.addEventListener('dragend', onDestDragEnd);
+            tr.onclick = () => selectDestination(d.id);
+            tr.innerHTML = `
+                <td class="text-center drag-handle no-print" onclick="event.stopPropagation()"><i class="fas fa-grip-vertical"></i></td>
+                <td class="text-center" onclick="event.stopPropagation()"><input type="checkbox" ${d.selected ? 'checked' : ''} onchange="toggleDestStop(${d.id}, this.checked)"><div class="text-muted" style="font-size:10px;">#${idx + 1}</div></td>
+                <td><b>${d.name}</b><br><span class="text-muted">${d.lat.toFixed(5)}, ${d.lng.toFixed(5)}</span></td>
+                <td onclick="event.stopPropagation()"><select class="form-select form-select-sm" onchange="changeDestTollPreset(${d.id}, this.value)">${presetOptions}</select></td>
+                <td class="text-end" onclick="event.stopPropagation()"><input type="number" class="form-control form-control-sm text-end" value="${d.tolPerTrip}" step="1000" onchange="changeDestTollFee(${d.id}, this.value)"></td>
+                <td class="text-center fw-bold text-primary">${d.eta || '-'}</td>
+                <td class="no-print text-center" onclick="event.stopPropagation()"><button class="btn btn-sm btn-outline-danger py-0" onclick="removeDest(${d.id})"><i class="fas fa-times"></i></button></td>
+            `;
+            tbody.appendChild(tr);
+
+            const col = document.createElement('div');
+            col.className = 'col-12';
+            col.draggable = true; col.dataset.id = d.id;
+            col.addEventListener('dragstart', onDestDragStart); col.addEventListener('dragover', onDestDragOver);
+            col.addEventListener('dragleave', onDestDragLeave); col.addEventListener('drop', onDestDrop); col.addEventListener('dragend', onDestDragEnd);
+            col.innerHTML = `
+                <div class="card border ${isActive ? 'active-card' : ''}" onclick="selectDestination(${d.id})" style="cursor:pointer;">
+                    <div class="card-body p-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="drag-handle no-print" title="Drag urutan"><i class="fas fa-grip-vertical"></i></span>
+                                <div class="form-check mb-0" onclick="event.stopPropagation()">
+                                    <input class="form-check-input" type="checkbox" ${d.selected ? 'checked' : ''} onchange="toggleDestStop(${d.id}, this.checked)">
+                                    <label class="form-check-label fw-bold small">#${idx + 1} ${d.name}</label>
+                                </div>
+                            </div>
+                            <span class="badge bg-primary">ETA ${d.eta || '-'}</span>
+                        </div>
+                        <div class="small text-muted mt-1">${d.lat.toFixed(5)}, ${d.lng.toFixed(5)} • Tol: <b>${formatIDR(d.tolPerTrip)}</b></div>
+                    </div>
+                </div>
+            `;
+            cardWrap.appendChild(col);
+        });
+        const active = destinations.find(d => d.id === activeDestId) || destinations[0];
+        if (active) {
+            const gUrl = `https://www.google.com/maps/dir/${BASE_POINT.lat},${BASE_POINT.lng}/${active.lat},${active.lng}`;
+            document.getElementById('biayaTol').value = getEffectiveTollPerTrip();
+            if (document.getElementById('gmapsDirLink')) document.getElementById('gmapsDirLink').href = gUrl;
+            if (document.getElementById('gmapsDirLinkSecondary')) document.getElementById('gmapsDirLinkSecondary').href = gUrl;
+        }
+    }
+    function parseDepartMinutes() { const [hh, mm] = (document.getElementById('departTime').value || "08:00").split(':').map(Number); return (isNaN(hh) ? 8 : hh) * 60 + (isNaN(mm) ? 0 : mm); }
+    function formatMinutesToHHMM(totalMin) { const norm = ((Math.round(totalMin) % 1440) + 1440) % 1440; return `${String(Math.floor(norm / 60)).padStart(2, '0')}:${String(norm % 60).padStart(2, '0')}`; }
+    function recomputeETAs(legDurationsSec = null) {
+        const isMulti = document.getElementById('multiStopToggle').checked;
+        let cursorMin = parseDepartMinutes();
+        const stops = isMulti ? destinations.filter(d => d.selected) : [destinations.find(d => d.id === activeDestId) || destinations[0]].filter(Boolean);
+        destinations.forEach(d => d.eta = '-');
+        let prev = BASE_POINT;
+        stops.forEach((stop, i) => {
+            const legMin = legDurationsSec && legDurationsSec[i] !== undefined ? legDurationsSec[i] / 60 : (haversineKm(prev.lat, prev.lng, stop.lat, stop.lng) * 1.25 / 30) * 60;
+            cursorMin += legMin; stop.eta = formatMinutesToHHMM(cursorMin); cursorMin += (Number(stop.dwellMin) || 20); prev = stop;
+        });
+    }
+    function toggleDestStop(id, checked) { const d = destinations.find(x => x.id === id); if (d) d.selected = checked; drawActiveRoute(); saveAutosave(); }
+    function changeDestTollPreset(id, presetId) { const d = destinations.find(x => x.id === id), preset = TOLL_PRESETS.find(p => p.id === presetId); if (!d || !preset) return; d.tollId = preset.id; const fee = getGolonganFee(preset); if (fee !== null) d.tolPerTrip = fee; renderDestinations(); calculateTotal(); saveAutosave(); }
+    function changeDestTollFee(id, val) { const d = destinations.find(x => x.id === id); if (!d) return; d.tolPerTrip = parseFloat(val) || 0; d.tollId = "CUSTOM"; renderDestinations(); calculateTotal(); saveAutosave(); }
+    function syncTolFromParameter() { const val = parseFloat(document.getElementById('biayaTol').value) || 0; const active = destinations.find(d => d.id === activeDestId); if (active) { active.tolPerTrip = val; active.tollId = "CUSTOM"; renderDestinations(); } calculateTotal(); saveAutosave(); }
+    function getEffectiveTollPerTrip() {
+        if (!destinations.length) return 0;
+        if (document.getElementById('multiStopToggle').checked) return destinations.filter(d => d.selected).reduce((s, x) => s + (Number(x.tolPerTrip) || 0), 0);
+        const active = destinations.find(d => d.id === activeDestId) || destinations[0];
+        return active ? (Number(active.tolPerTrip) || 0) : 0;
+    }
+    function selectDestination(id) { activeDestId = id; renderDestinations(); drawActiveRoute(); saveAutosave(); }
+    function removeDest(id) {
+        destinations = destinations.filter(d => d.id !== id);
+        activeDestId = destinations.length ? (destinations.some(d => d.id === activeDestId) ? activeDestId : destinations[0].id) : null;
+        renderDestinations();
+        if (destinations.length) drawActiveRoute();
+        else {
+            if (straightLine) { map.removeLayer(straightLine); straightLine = null; }
+            if (roadLine) { map.removeLayer(roadLine); roadLine = null; }
+            lastStraightKm = 0; lastRoadKm = 0; lastDurationMin = 0; lastRouteEff = 0;
+            document.getElementById('straightKmDisplay').textContent = '0.00';
+            document.getElementById('roadKmDisplay').textContent = '0.00';
+            document.getElementById('durationDisplay').textContent = '0';
+            document.getElementById('routeEffDisplay').textContent = '0';
+            document.getElementById('jarakKm').value = '0';
+            document.getElementById('biayaTol').value = '0';
+            document.getElementById('routeStatusText').textContent = 'Kosong • Klik peta atau input koordinat tujuan.';
+            calculateTotal();
+        }
+        saveAutosave();
+    }
+    function optimizeStopOrder() {
+        const selected = destinations.filter(d => d.selected); if (selected.length < 2) return;
+        let curLat = BASE_POINT.lat, curLng = BASE_POINT.lng, rem = [...selected], ordered = [];
+        while (rem.length) { rem.sort((a, b) => haversineKm(curLat, curLng, a.lat, a.lng) - haversineKm(curLat, curLng, b.lat, b.lng)); const next = rem.shift(); ordered.push(next); curLat = next.lat; curLng = next.lng; }
+        destinations = [...ordered, ...destinations.filter(d => !d.selected)];
+        renderDestinations(); drawActiveRoute(); saveAutosave();
+    }
+    function addDestFromInput() {
+        const match = document.getElementById('latLngInput').value.trim().match(/(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)/);
+        if (!match) return alert("Format LatLong tidak valid. Contoh: -6.0640817, 106.6917733");
+        const preset = TOLL_PRESETS.find(p => p.id === document.getElementById('defaultTollPreset').value) || TOLL_PRESETS[1];
+        const newDest = { id: Date.now(), name: document.getElementById('destLabelInput').value.trim() || `Titik #${destinations.length + 1}`, lat: parseFloat(match[1]), lng: parseFloat(match[2]), tollId: preset.id, tolPerTrip: getGolonganFee(preset) ?? 15000, dwellMin: 20, selected: true, eta: "-" };
+        destinations.push(newDest); activeDestId = newDest.id;
+        document.getElementById('latLngInput').value = ''; document.getElementById('destLabelInput').value = '';
+        renderDestinations(); drawActiveRoute(); saveAutosave();
+    }
+    async function searchAddress() {
+        const q = document.getElementById('addressSearch').value.trim(); if (!q) return;
+        try {
+            const data = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`)).json();
+            if (!data.length) return alert("Alamat tidak ditemukan.");
+            const preset = TOLL_PRESETS.find(p => p.id === document.getElementById('defaultTollPreset').value) || TOLL_PRESETS[1];
+            const newDest = { id: Date.now(), name: q.slice(0, 32), lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), tollId: preset.id, tolPerTrip: getGolonganFee(preset) ?? 15000, dwellMin: 20, selected: true, eta: "-" };
+            destinations.push(newDest); activeDestId = newDest.id;
+            renderDestinations(); drawActiveRoute(); saveAutosave();
+        } catch (e) { alert("Gagal mencari alamat."); }
+    }
+    function copyActiveCoords() { const active = destinations.find(d => d.id === activeDestId); if (!active) return; navigator.clipboard?.writeText(`${active.lat}, ${active.lng}`); document.getElementById('routeStatusText').textContent = `Disalin: ${active.lat}, ${active.lng}`; }
+
+    async function drawActiveRoute() {
+        if (!destinations.length) return;
+        const isMulti = document.getElementById('multiStopToggle').checked;
+        let waypoints = isMulti ? destinations.filter(d => d.selected) : [destinations.find(d => d.id === activeDestId) || destinations[0]];
+        if (!waypoints || !waypoints.length) waypoints = [destinations[0]];
+        if (straightLine) map.removeLayer(straightLine); if (roadLine) map.removeLayer(roadLine);
+        const seq = [BASE_POINT, ...waypoints];
+        straightLine = L.polyline(seq.map(p => [p.lat, p.lng]), { color: '#0f172a', weight: 3, dashArray: '6, 8' }).addTo(map);
+        let straightKm = 0;
+        for (let i = 0; i < seq.length - 1; i++) straightKm += haversineKm(seq[i].lat, seq[i].lng, seq[i + 1].lat, seq[i + 1].lng);
+        let roadKm = straightKm * 1.25, durationMin = Math.round((roadKm / 30) * 60), legDurationsSec = null;
+        try {
+            const json = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${seq.map(p => `${p.lng},${p.lat}`).join(';')}?overview=full&geometries=geojson`)).json();
+            if (json.code === 'Ok' && json.routes?.[0]) {
+                const r = json.routes[0];
+                roadLine = L.polyline(r.geometry.coordinates.map(c => [c[1], c[0]]), { color: '#2563eb', weight: 5, opacity: 0.92 }).addTo(map);
+                roadKm = r.distance / 1000; durationMin = Math.round(r.duration / 60);
+                if (Array.isArray(r.legs)) legDurationsSec = r.legs.map(l => l.duration);
+            }
+        } catch (e) {}
+        lastStraightKm = straightKm; lastRoadKm = roadKm; lastDurationMin = durationMin;
+        lastRouteEff = roadKm > 0 ? Math.min(100, Math.round((straightKm / roadKm) * 100)) : 75;
+        recomputeETAs(legDurationsSec); renderDestinations();
+        document.getElementById('straightKmDisplay').textContent = lastStraightKm.toFixed(2);
+        document.getElementById('roadKmDisplay').textContent = lastRoadKm.toFixed(2);
+        document.getElementById('durationDisplay').textContent = lastDurationMin;
+        document.getElementById('routeEffDisplay').textContent = lastRouteEff;
+        document.getElementById('jarakKm').value = lastRoadKm.toFixed(2);
+        document.getElementById('biayaTol').value = getEffectiveTollPerTrip();
+        document.getElementById('routeStatusText').textContent = `Aktif: ${BASE_POINT.name} → ${isMulti ? `Multi-Stop (${waypoints.length} titik)` : waypoints[0].name}`;
+        map.fitBounds(L.latLngBounds(seq.map(p => [p.lat, p.lng])), { padding: [35, 35] });
+        calculateTotal();
+    }
+
+    function calculateTotal() {
+        let tKg = 0, tM3 = 0;
+        materialItems.forEach(m => { tKg += m.weight * m.qty; tM3 += m.volume * m.qty; });
+        const tTon = tKg / 1000;
+        document.getElementById('totalKgDisplay').textContent = tKg.toLocaleString('id-ID');
+        document.getElementById('totalTonDisplay').textContent = tTon.toFixed(2).replace('.', ',');
+        document.getElementById('totalM3Display').textContent = tM3.toFixed(3);
+        renderAnalysis(tTon, tM3);
+    }
+
+    function renderAnalysis(tTon, tM3) {
+        if (tTon === 0 && tM3 === 0) {
+            lastComputedFleet = [];
+            lastOptimalText = 'Belum ada material';
+            document.getElementById('optimalFleetText').textContent = lastOptimalText;
+            renderFleetViews();
+            return;
+        }
+        const km = parseFloat(document.getElementById('jarakKm').value) || 0, mult = parseFloat(document.getElementById('tripDirection').value) || 2;
+        const hBbm = parseFloat(document.getElementById('hargaBBM').value) || 0, tolPerTrip = parseFloat(document.getElementById('biayaTol').value) || 0;
+        const bongkarTetap = parseFloat(document.getElementById('biayaKuli').value) || 0, bongkarPerTon = parseFloat(document.getElementById('tarifBongkarPerTon').value) || 0;
+
+        const computed = truckData.map(truck => {
+            const trips = Math.max(Math.ceil(tTon / truck.ton), Math.ceil(tM3 / truck.m3), 1);
+            const bbm = (km * mult * truck.fuelRate * hBbm) * trips, susut = (km * mult * truck.wear) * trips;
+            const tolTotal = tolPerTrip * trips, bongkarTotal = (bongkarTetap + (tTon * bongkarPerTon)) * trips;
+            const totalSendiri = bbm + susut + tolTotal + bongkarTotal, totalSewa = ((truck.base + (km * mult * truck.perKm)) * trips) + tolTotal + bongkarTotal;
+            const capEff = Math.min(100, Math.max(tTon / (trips * truck.ton), tM3 / (trips * truck.m3)) * 100);
+            const combinedScore = Math.round(capEff * (0.75 + 0.25 * (lastRouteEff / 100)));
+            return { truck, trips, bbm, susut, tolTotal, bongkarTotal, totalSendiri, totalSewa, combinedScore };
+        });
+
+        const best = computed.reduce((a, b) => a.totalSendiri < b.totalSendiri ? a : b);
+        lastOptimalText = `${best.truck.name} (${best.trips}x) • ${formatIDR(best.totalSendiri)}`;
+        document.getElementById('optimalFleetText').textContent = lastOptimalText;
+        lastComputedFleet = computed.map(x => ({ ...x, isBest: x.truck.name === best.truck.name }));
+        renderFleetViews();
+    }
+
+    function renderFleetViews() {
+        const body = document.getElementById('analysisBody');
+        const cardWrap = document.getElementById('fleetCardWrap');
+        body.innerHTML = '';
+        cardWrap.innerHTML = '';
+        if (!lastComputedFleet.length) {
+            body.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3">Tambahkan material untuk melihat analisis armada.</td></tr>';
+            cardWrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Tambahkan material untuk melihat analisis armada.</div>';
+            return;
+        }
+        lastComputedFleet.forEach(item => {
+            const statusClass = item.combinedScore >= 80 ? "status-ideal" : item.combinedScore >= 55 ? "status-warning" : "status-inefficient";
+            const row = body.insertRow(); if (item.isBest) row.className = 'best-row';
+            row.innerHTML = `<td><b>${item.truck.name}</b> ${item.isBest ? '<span class="badge bg-success ms-1">Optimal</span>' : ''}</td><td class="text-center">${item.truck.ton}T / ${item.truck.m3}m³</td><td class="text-center">${item.trips}x</td><td class="text-end">${formatIDR(item.bbm)}</td><td class="text-end">${formatIDR(item.susut)}</td><td class="text-end">${formatIDR(item.tolTotal)}</td><td class="text-end">${formatIDR(item.bongkarTotal)}</td><td class="text-end text-success fw-bold">${formatIDR(item.totalSendiri)}</td><td class="text-end text-primary fw-bold">${formatIDR(item.totalSewa)}</td><td class="${statusClass}">${item.combinedScore}%</td>`;
+
+            const col = document.createElement('div');
+            col.className = 'col-12 col-sm-6 col-lg-4';
+            col.innerHTML = `
+                <div class="card border h-100 ${item.isBest ? 'best-card' : ''}">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold">${item.truck.name}</span>
+                            ${item.isBest ? '<span class="badge bg-success">Optimal</span>' : `<span class="badge bg-light text-dark border">${item.trips}x</span>`}
+                        </div>
+                        <div class="small text-muted mb-2">Kapasitas: ${item.truck.ton}T / ${item.truck.m3}m³ • Skor: <span class="${statusClass}">${item.combinedScore}%</span></div>
+                        <div class="small">Sendiri: <b class="text-success">${formatIDR(item.totalSendiri)}</b></div>
+                        <div class="small">Sewa: <b class="text-primary">${formatIDR(item.totalSewa)}</b></div>
+                    </div>
+                </div>
+            `;
+            cardWrap.appendChild(col);
+        });
+    }
+
+    async function captureMapDataUrl() {
+        try { return (await html2canvas(document.getElementById('mapWrapper'), { useCORS: true, allowTaint: false, scale: 1.5 })).toDataURL('image/png'); } catch (e) { return null; }
+    }
+
+    async function exportRencanaPengirimanPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'mm', 'a4');
+        const code = document.getElementById('shipmentCode').value || '-';
+        const cust = document.getElementById('customerName').value || 'Customer Umum';
+        const tgl = document.getElementById('deliveryDate').value || '-';
+        const nowStr = new Date().toLocaleString('id-ID');
+        const golLabel = document.getElementById('tollGolongan').selectedOptions[0]?.text || 'Gol I';
+        const departVal = document.getElementById('departTime').value || '08:00';
+
+        doc.setFillColor(30, 60, 114); doc.rect(0, 0, 210, 26, 'F');
+        doc.setTextColor(255, 255, 255); doc.setFontSize(13);
+        doc.text("LAPORAN RENCANA PENGIRIMAN — GRAND MITRA BANGUNAN", 14, 12);
+        doc.setFontSize(8.2);
+        doc.text(`Kode: ${code} | Customer: ${cust} | Tgl Kirim: ${tgl} | Berangkat: ${departVal} | ${golLabel}`, 14, 20);
+        doc.setTextColor(0, 0, 0);
+
+        let y = 32;
+        doc.setFontSize(9.5);
+        doc.text(`Lurus: ${lastStraightKm.toFixed(2)} km  |  Rute Jalan: ${lastRoadKm.toFixed(2)} km  |  Est. Waktu: ${lastDurationMin} mnt  |  Efisiensi: ${lastRouteEff}%  |  ${nowStr}`, 14, y);
+        y += 4;
+
+        const mapImg = await captureMapDataUrl();
+        if (mapImg) { try { doc.addImage(mapImg, 'PNG', 14, y, 182, 70); y += 75; } catch (e) {} }
+
+        const destRows = destinations.length ? destinations.map((d, i) => {
+            const preset = TOLL_PRESETS.find(p => p.id === d.tollId);
+            return [`${d.selected ? 'STOP' : '-'} #${i + 1}`, d.name, `${d.lat.toFixed(5)}, ${d.lng.toFixed(5)}`, preset ? preset.label : d.tollId, formatIDR(d.tolPerTrip), d.eta || '-'];
+        }) : [['-', 'Belum ada destinasi', '-', '-', '-', '-']];
+        doc.autoTable({ startY: y, head: [['Seq', 'Destination Point', 'Lat, Lng', 'Preset Tol', 'Tol/Trip', 'ETA']], body: destRows, theme: 'grid', headStyles: { fillColor: [33, 37, 41] }, styles: { fontSize: 7.8 } });
+
+        const matRows = materialItems.length ? materialItems.map((m, i) => [i + 1, m.name, `${m.weight} kg / ${m.volume} m³`, m.qty, `${(m.weight * m.qty).toLocaleString('id-ID')} kg / ${(m.volume * m.qty).toFixed(3)} m³`]) : [['-', 'Belum ada item', '-', '0', '0 kg / 0.000 m³']];
+        doc.autoTable({ startY: doc.lastAutoTable.finalY + 6, head: [['No', 'Daftar Material Muatan', 'Satuan', 'Qty', 'Total Kumulatif']], body: matRows, theme: 'striped', headStyles: { fillColor: [30, 82, 152] }, styles: { fontSize: 7.8 } });
+
+        const paramRows = [
+            ['Kode Pengiriman', code],
+            ['Nama Customer', cust],
+            ['Tanggal Kirim', tgl],
+            ['Jarak Rute (KM)', Number(document.getElementById('jarakKm').value || 0).toFixed(2).replace('.', ',')],
+            ['Beban Muatan', `${document.getElementById('totalKgDisplay').textContent} kg | ${document.getElementById('totalTonDisplay').textContent} Ton`],
+            ['Estimasi Volume', `${document.getElementById('totalM3Display').textContent} m³`],
+            ['Rekomendasi Optimal', lastOptimalText]
+        ];
+        doc.autoTable({ startY: doc.lastAutoTable.finalY + 6, head: [['Parameter Operasional & Biaya', 'Nilai']], body: paramRows, theme: 'grid', headStyles: { fillColor: [25, 135, 84] }, styles: { fontSize: 8 } });
+
+        doc.save(`Rencana_Pengiriman_${code}.pdf`);
+    }
+
+    function exportToExcel() {
+        const code = document.getElementById('shipmentCode').value || '-';
+        const cust = document.getElementById('customerName').value || 'Customer Umum';
+        const tgl = document.getElementById('deliveryDate').value || '-';
+        const rows = [
+            ["LAPORAN RENCANA PENGIRIMAN — GRAND MITRA BANGUNAN"],
+            ["Kode Pengiriman", code, "Nama Customer", cust, "Tanggal Kirim", tgl],
+            ["Lurus (km)", Number(lastStraightKm.toFixed(2)), "Rute Jalan (km)", Number(lastRoadKm.toFixed(2)), "Est. Waktu (mnt)", lastDurationMin, "Efisiensi Rute (%)", lastRouteEff],
+            [],
+            ["DESTINATION POINT"],
+            ["Seq", "Nama", "Lat, Lng", "Preset Tol", "Tol/Trip", "ETA"],
+            ...destinations.map((d, i) => [d.selected ? `STOP ${i + 1}` : 'Off', d.name, `${d.lat}, ${d.lng}`, d.tollId, d.tolPerTrip, d.eta || '-']),
+            [],
+            ["MATERIAL MUATAN"],
+            ["No", "Material", "Berat (kg)", "Vol (m3)", "Qty", "Total Berat", "Total Vol"],
+            ...materialItems.map((m, i) => [i + 1, m.name, m.weight, m.volume, m.qty, m.weight * m.qty, m.volume * m.qty]),
+            [],
+            ["Rekomendasi Optimal", lastOptimalText]
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Rencana_Pengiriman");
+        XLSX.writeFile(wb, `Rencana_Pengiriman_${code}.xlsx`);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        itemModalInstance = new bootstrap.Modal(document.getElementById('itemModal'));
+        detailModalInstance = new bootstrap.Modal(document.getElementById('detailModal'));
+        initTollPresetDropdown();
+        loadAutosave();
+        syncAllViewButtons();
+        renderMaterialTable();
+        calculateTotal();
+        initMap();
+        fetchDatabaseList(false);
+    });
+</script>
+</body>
+</html>
