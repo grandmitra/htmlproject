@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kalkulator Tonase, MyMaps Multi-Stop & Logistik v10 - Grand Mitra</title>
+    <title>Kalkulator Tonase, MyMaps Multi-Stop & Logistik v11 - Grand Mitra</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
@@ -228,7 +228,7 @@
                 <div class="col-12 col-lg-6">
                     <div class="border rounded p-2 bg-light h-100 d-flex flex-column">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                            <span class="small fw-bold"><i class="fas fa-list me-1"></i>Daftar Destination Point (Stop) <small class="text-muted fw-normal">(Drag untuk atur urutan)</small></span>
+                            <span class="small fw-bold"><i class="fas fa-list me-1"></i>Daftar Destination Point (Stop) <small class="text-muted fw-normal">(Drag untuk atur urutan • Bisa diedit)</small></span>
                             <div class="d-flex gap-1 no-print">
                                 <div class="btn-group btn-group-sm" role="group">
                                     <button type="button" class="btn btn-outline-dark py-0" id="btnViewDestTable" onclick="setViewMode('dest', 'table')"><i class="fas fa-table"></i></button>
@@ -248,7 +248,7 @@
                                         <th>Tol</th>
                                         <th class="text-end">Tarif</th>
                                         <th class="text-center">ETA</th>
-                                        <th class="no-print"></th>
+                                        <th class="no-print text-center" style="width: 72px;">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="destTableBody"></tbody>
@@ -400,6 +400,53 @@
     </div>
 </div>
 
+<!-- MODAL EDIT DESTINATION POINT (STOP) -->
+<div class="modal fade" id="editDestModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title fw-bold"><i class="fas fa-location-pen me-2"></i>Edit Destination Point (Stop)</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editDestId">
+                <div class="mb-2">
+                    <label class="form-label small fw-bold">Nama Titik Tujuan</label>
+                    <input type="text" id="editDestName" class="form-control form-control-sm" placeholder="Contoh: Proyek PIK 2 / Gudang B">
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Latitude</label>
+                        <input type="number" id="editDestLat" class="form-control form-control-sm" step="0.0000001">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Longitude</label>
+                        <input type="number" id="editDestLng" class="form-control form-control-sm" step="0.0000001">
+                    </div>
+                </div>
+                <div class="row g-2 mt-1">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Tarif Tol / Trip (Rp)</label>
+                        <input type="number" id="editDestToll" class="form-control form-control-sm" step="1000" min="0">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Durasi Bongkar / Dwell (mnt)</label>
+                        <input type="number" id="editDestDwell" class="form-control form-control-sm" step="5" min="0" value="20">
+                    </div>
+                </div>
+                <div class="form-check mt-3">
+                    <input class="form-check-input" type="checkbox" id="editDestSelected">
+                    <label class="form-check-label small fw-bold" for="editDestSelected">Aktifkan sebagai Stop Multi-Point</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveDestFromModal()"><i class="fas fa-check me-1"></i>Simpan Perubahan Stop</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL FORM TAMBAH / EDIT BARANG -->
 <div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -473,8 +520,8 @@
 
 <script>
     const DEFAULT_SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbykgXKrbNBKh_-HUfgqnTWyDJw1XwOIQW7z7liHLOFymbettci_WT3uzYLVHhGpGiyXZA/exec";
-    const STORAGE_AUTOSAVE_KEY = "gm_logistics_autosave_v10";
-    const STORAGE_HISTORY_KEY = "gm_logistics_history_v10";
+    const STORAGE_AUTOSAVE_KEY = "gm_logistics_autosave_v11";
+    const STORAGE_HISTORY_KEY = "gm_logistics_history_v11";
     const BASE_POINT = { name: "Grand Mitra Bangunan", lat: -6.0681908, lng: 106.7077385 };
 
     const TOLL_PRESETS = [
@@ -529,7 +576,8 @@
     ];
 
     let materialItems = [];
-    let currentPage = 1, dbPage = 1, draggedItemId = null, draggedDestId = null, itemModalInstance = null, detailModalInstance = null;
+    let currentPage = 1, dbPage = 1, draggedItemId = null, draggedDestId = null;
+    let itemModalInstance = null, detailModalInstance = null, editDestModalInstance = null;
 
     let destinations = [];
     let activeDestId = null, map, destMarkers = [], straightLine = null, roadLine = null;
@@ -633,10 +681,7 @@
         destinations = [];
         activeDestId = null;
         currentPage = 1;
-        lastStraightKm = 0;
-        lastRoadKm = 0;
-        lastDurationMin = 0;
-        lastRouteEff = 0;
+        lastStraightKm = 0; lastRoadKm = 0; lastDurationMin = 0; lastRouteEff = 0;
 
         document.getElementById('straightKmDisplay').textContent = '0.00';
         document.getElementById('roadKmDisplay').textContent = '0.00';
@@ -753,7 +798,7 @@
         renderMaterialTable();
         renderDestinations();
         calculateTotal();
-        if (redrawMap && map) drawActiveRoute();
+        if (redrawMap && map && destinations.length) drawActiveRoute();
     }
 
     function saveToLocalHistory(payload) {
@@ -830,22 +875,17 @@
         if (showAlert) alert("Menampilkan data dari riwayat lokal.");
     }
 
-    function changeDbPage(delta) {
-        dbPage = Math.max(1, dbPage + delta);
-        renderDbView();
-    }
+    function changeDbPage(delta) { dbPage = Math.max(1, dbPage + delta); renderDbView(); }
 
     function renderDbView() {
         const q = (document.getElementById('dbSearchInput').value || '').trim().toLowerCase();
         const sorted = [...dbRecords].sort((a, b) => (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0));
-
         const filtered = sorted.filter(r =>
             !q ||
             (r.shipmentCode || '').toLowerCase().includes(q) ||
             (r.customerName || '').toLowerCase().includes(q) ||
             (r.deliveryDate || '').toLowerCase().includes(q)
         );
-
         const pageSizeVal = document.getElementById('dbPageSizeSelect').value;
         const total = filtered.length;
         const pageSize = pageSizeVal === 'ALL' ? Math.max(1, total) : Number(pageSizeVal);
@@ -856,52 +896,40 @@
 
         const tbody = document.getElementById('dbTableBody');
         const cardWrap = document.getElementById('dbCardWrap');
-        tbody.innerHTML = '';
-        cardWrap.innerHTML = '';
+        tbody.innerHTML = ''; cardWrap.innerHTML = '';
 
         if (!sliced.length) {
             tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada data pengiriman.</td></tr>';
             cardWrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Belum ada data pengiriman.</div>';
         } else {
             sliced.forEach(r => {
-                const code = r.shipmentCode || '-';
-                const cust = r.customerName || 'Customer Umum';
-                const tgl = r.deliveryDate || '-';
+                const code = r.shipmentCode || '-', cust = r.customerName || 'Customer Umum', tgl = r.deliveryDate || '-';
                 const upd = r.updatedAt ? new Date(r.updatedAt).toLocaleString('id-ID') : '-';
-
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><button type="button" class="code-link" onclick="inspectCodeDetail('${code}')">${code}</button></td>
-                    <td><b>${cust}</b></td>
-                    <td>${tgl}</td>
+                    <td><b>${cust}</b></td><td>${tgl}</td>
                     <td class="text-center">${r.itemCount ?? 0} item / ${r.stopCount ?? 0} stop</td>
-                    <td>${r.optimalFleet || '-'}</td>
-                    <td>${upd}</td>
-                    <td class="text-center">
-                        <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick="inspectCodeDetail('${code}')">Detail</button>
-                    </td>
+                    <td>${r.optimalFleet || '-'}</td><td>${upd}</td>
+                    <td class="text-center"><button class="btn btn-sm btn-outline-primary py-0 px-2" onclick="inspectCodeDetail('${code}')">Detail</button></td>
                 `;
                 tbody.appendChild(tr);
-
                 const col = document.createElement('div');
                 col.className = 'col-12 col-md-6 col-xl-4';
                 col.innerHTML = `
-                    <div class="card border h-100">
-                        <div class="card-body p-3">
-                            <div class="d-flex justify-content-between align-items-start mb-1">
-                                <button type="button" class="code-link fs-6" onclick="inspectCodeDetail('${code}')">${code}</button>
-                                <span class="badge bg-light text-dark border">${tgl}</span>
-                            </div>
-                            <div class="fw-bold mb-1">${cust}</div>
-                            <div class="small text-muted mb-2">${r.itemCount ?? 0} item • ${r.stopCount ?? 0} stop • ${upd}</div>
-                            <div class="small text-success fw-semibold">${r.optimalFleet || '-'}</div>
+                    <div class="card border h-100"><div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <button type="button" class="code-link fs-6" onclick="inspectCodeDetail('${code}')">${code}</button>
+                            <span class="badge bg-light text-dark border">${tgl}</span>
                         </div>
-                    </div>
+                        <div class="fw-bold mb-1">${cust}</div>
+                        <div class="small text-muted mb-2">${r.itemCount ?? 0} item • ${r.stopCount ?? 0} stop • ${upd}</div>
+                        <div class="small text-success fw-semibold">${r.optimalFleet || '-'}</div>
+                    </div></div>
                 `;
                 cardWrap.appendChild(col);
             });
         }
-
         document.getElementById('dbPagingInfo').textContent = `Menampilkan ${sliced.length} dari ${total} data (terbaru di atas)`;
         document.getElementById('dbPageIndicator').textContent = `${dbPage}/${totalPages}`;
         document.getElementById('dbPrevBtn').disabled = dbPage <= 1;
@@ -911,43 +939,26 @@
     async function inspectCodeDetail(code) {
         const cleanCode = String(code || '').trim();
         if (!cleanCode) return alert("Kode unik pengiriman kosong.");
-
         const url = (document.getElementById('sheetsWebhookUrl').value || '').trim() || DEFAULT_SHEETS_WEBHOOK_URL;
         let payload = null;
-
         try {
             const res = await fetch(`${url}?code=${encodeURIComponent(cleanCode)}`);
             const json = await res.json();
             if (json && json.ok && json.data) {
-                payload = {
-                    ...json.data,
-                    shipmentCode: json.data.shipmentCode || json.shipmentCode || cleanCode,
-                    customerName: json.data.customerName || json.customerName || 'Customer Umum',
-                    deliveryDate: json.data.deliveryDate || json.deliveryDate || '-',
-                    updatedAt: json.data.updatedAt || json.updatedAt || ''
-                };
+                payload = { ...json.data, shipmentCode: json.data.shipmentCode || cleanCode, customerName: json.data.customerName || 'Customer Umum', deliveryDate: json.data.deliveryDate || '-', updatedAt: json.data.updatedAt || '' };
                 saveToLocalHistory(payload);
             }
         } catch (e) {}
-
         if (!payload) {
             const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
             payload = list.find(x => (x.shipmentCode || '').toLowerCase() === cleanCode.toLowerCase()) || null;
         }
-
-        if (!payload) return alert(`Detail kode ${cleanCode} tidak ditemukan di Spreadsheet maupun riwayat lokal.`);
+        if (!payload) return alert(`Detail kode ${cleanCode} tidak ditemukan.`);
 
         pendingDetailPayload = payload;
         document.getElementById('detailCodeTitle').textContent = payload.shipmentCode;
-
-        const stopsHtml = (payload.destinations || []).map((d, i) =>
-            `<tr><td>#${i + 1}</td><td>${d.name}</td><td>${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}</td><td>${formatIDR(d.tolPerTrip || 0)}</td><td>${d.eta || '-'}</td></tr>`
-        ).join('') || '<tr><td colspan="5" class="text-center text-muted">-</td></tr>';
-
-        const matsHtml = (payload.materialItems || []).map((m, i) =>
-            `<tr><td>${i + 1}</td><td>${m.name}</td><td class="text-center">${m.qty}</td><td class="text-end">${((m.weight || 0) * (m.qty || 0)).toLocaleString('id-ID')} kg</td><td class="text-end">${((m.volume || 0) * (m.qty || 0)).toFixed(3)} m³</td></tr>`
-        ).join('') || '<tr><td colspan="5" class="text-center text-muted">-</td></tr>';
-
+        const stopsHtml = (payload.destinations || []).map((d, i) => `<tr><td>#${i + 1}</td><td>${d.name}</td><td>${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}</td><td>${formatIDR(d.tolPerTrip || 0)}</td><td>${d.eta || '-'}</td></tr>`).join('') || '<tr><td colspan="5" class="text-center text-muted">-</td></tr>';
+        const matsHtml = (payload.materialItems || []).map((m, i) => `<tr><td>${i + 1}</td><td>${m.name}</td><td class="text-center">${m.qty}</td><td class="text-end">${((m.weight || 0) * (m.qty || 0)).toLocaleString('id-ID')} kg</td><td class="text-end">${((m.volume || 0) * (m.qty || 0)).toFixed(3)} m³</td></tr>`).join('') || '<tr><td colspan="5" class="text-center text-muted">-</td></tr>';
         document.getElementById('detailModalBody').innerHTML = `
             <div class="row g-2 mb-3 small">
                 <div class="col-6 col-md-4"><b>Nama Customer:</b><br>${payload.customerName || '-'}</div>
@@ -955,21 +966,10 @@
                 <div class="col-12 col-md-4"><b>Rekomendasi:</b><br><span class="text-success fw-bold">${payload.summary?.optimalFleet || '-'}</span></div>
             </div>
             <h6 class="fw-bold small">Destination Point (Stop)</h6>
-            <div class="table-responsive mb-3">
-                <table class="table table-sm table-bordered small mb-0">
-                    <thead class="table-light"><tr><th>Seq</th><th>Tujuan</th><th>Koordinat</th><th>Tol</th><th>ETA</th></tr></thead>
-                    <tbody>${stopsHtml}</tbody>
-                </table>
-            </div>
+            <div class="table-responsive mb-3"><table class="table table-sm table-bordered small mb-0"><thead class="table-light"><tr><th>Seq</th><th>Tujuan</th><th>Koordinat</th><th>Tol</th><th>ETA</th></tr></thead><tbody>${stopsHtml}</tbody></table></div>
             <h6 class="fw-bold small">Daftar Material</h6>
-            <div class="table-responsive">
-                <table class="table table-sm table-bordered small mb-0">
-                    <thead class="table-light"><tr><th>No</th><th>Material</th><th class="text-center">Qty</th><th class="text-end">Berat</th><th class="text-end">Volume</th></tr></thead>
-                    <tbody>${matsHtml}</tbody>
-                </table>
-            </div>
+            <div class="table-responsive"><table class="table table-sm table-bordered small mb-0"><thead class="table-light"><tr><th>No</th><th>Material</th><th class="text-center">Qty</th><th class="text-end">Berat</th><th class="text-end">Volume</th></tr></thead><tbody>${matsHtml}</tbody></table></div>
         `;
-
         document.getElementById('detailLoadEditBtn').onclick = () => {
             if (!pendingDetailPayload) return;
             applyPayload(pendingDetailPayload, true);
@@ -979,7 +979,7 @@
         detailModalInstance.show();
     }
 
-    // MODAL & MATERIAL CRUD (DEFAULT INPUT MANUAL, BERAT 1, VOLUME 1)
+    // MODAL & MATERIAL CRUD
     function openItemModal(itemId = null) {
         filterCatalogOptions();
         document.getElementById('editItemId').value = itemId ?? '';
@@ -1007,9 +1007,7 @@
             document.getElementById('modalManualVolume').value = '1';
             document.getElementById('modalQty').value = '1';
         }
-        toggleModalMode();
-        syncCatalogSpec();
-        itemModalInstance.show();
+        toggleModalMode(); syncCatalogSpec(); itemModalInstance.show();
     }
     function toggleModalMode() {
         const isManual = document.getElementById('modeManual').checked;
@@ -1046,10 +1044,7 @@
             materialItems.unshift({ id: Date.now(), name, weight, volume, qty, isManual });
             currentPage = 1;
         }
-        itemModalInstance.hide();
-        renderMaterialTable();
-        calculateTotal();
-        saveAutosave();
+        itemModalInstance.hide(); renderMaterialTable(); calculateTotal(); saveAutosave();
     }
     function deleteMaterialItem(id) {
         materialItems = materialItems.filter(m => m.id !== id);
@@ -1066,8 +1061,7 @@
         const start = (currentPage - 1) * pageSize;
         const sliced = pageSizeVal === 'ALL' ? materialItems : materialItems.slice(start, start + pageSize);
 
-        tbody.innerHTML = '';
-        cardWrap.innerHTML = '';
+        tbody.innerHTML = ''; cardWrap.innerHTML = '';
         if (!sliced.length) {
             tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Kosong • Klik "Tambah Item" untuk input material.</td></tr>';
             cardWrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Kosong • Klik "Tambah Item" untuk input material.</div>';
@@ -1096,20 +1090,18 @@
                 const col = document.createElement('div');
                 col.className = 'col-12 col-sm-6';
                 col.innerHTML = `
-                    <div class="card border h-100">
-                        <div class="card-body p-3">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div class="fw-bold">#${start + idx + 1} • ${item.name}</div>
-                                <span class="badge bg-primary">Qty: ${item.qty}</span>
-                            </div>
-                            <div class="small text-muted mt-1">Satuan: ${item.weight} kg / ${item.volume} m³</div>
-                            <div class="small fw-bold mt-1">Total: ${totKg} kg • ${totM3} m³</div>
-                            <div class="d-flex gap-2 mt-2 no-print">
-                                <button class="btn btn-sm btn-outline-primary py-0" onclick="openItemModal(${item.id})"><i class="fas fa-pen"></i> Edit</button>
-                                <button class="btn btn-sm btn-outline-danger py-0" onclick="deleteMaterialItem(${item.id})"><i class="fas fa-trash"></i> Hapus</button>
-                            </div>
+                    <div class="card border h-100"><div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="fw-bold">#${start + idx + 1} • ${item.name}</div>
+                            <span class="badge bg-primary">Qty: ${item.qty}</span>
                         </div>
-                    </div>
+                        <div class="small text-muted mt-1">Satuan: ${item.weight} kg / ${item.volume} m³</div>
+                        <div class="small fw-bold mt-1">Total: ${totKg} kg • ${totM3} m³</div>
+                        <div class="d-flex gap-2 mt-2 no-print">
+                            <button class="btn btn-sm btn-outline-primary py-0" onclick="openItemModal(${item.id})"><i class="fas fa-pen"></i> Edit</button>
+                            <button class="btn btn-sm btn-outline-danger py-0" onclick="deleteMaterialItem(${item.id})"><i class="fas fa-trash"></i> Hapus</button>
+                        </div>
+                    </div></div>
                 `;
                 cardWrap.appendChild(col);
             });
@@ -1136,17 +1128,12 @@
     }
     function onDragEnd() { draggedItemId = null; document.querySelectorAll('#tableBody tr').forEach(r => r.classList.remove('dragging', 'drag-over')); }
 
-    // DRAG & DROP DESTINATION POINT (STOP)
-    function onDestDragStart(e) {
-        draggedDestId = Number(this.dataset.id);
-        this.classList.add('dragging');
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-    }
+    // DRAG, MOVE & EDIT DESTINATION POINT (STOP)
+    function onDestDragStart(e) { draggedDestId = Number(this.dataset.id); this.classList.add('dragging'); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }
     function onDestDragOver(e) { e.preventDefault(); this.classList.add('drag-over'); }
     function onDestDragLeave() { this.classList.remove('drag-over'); }
     function onDestDrop(e) {
-        e.preventDefault();
-        this.classList.remove('drag-over');
+        e.preventDefault(); this.classList.remove('drag-over');
         const targetId = Number(this.dataset.id);
         if (!draggedDestId || draggedDestId === targetId) return;
         const fromIdx = destinations.findIndex(d => d.id === draggedDestId);
@@ -1157,6 +1144,47 @@
         renderDestinations(); drawActiveRoute(); saveAutosave();
     }
     function onDestDragEnd() { draggedDestId = null; document.querySelectorAll('#destTableBody tr, #destCardWrap > div').forEach(el => el.classList.remove('dragging', 'drag-over')); }
+
+    function moveDest(id, delta) {
+        const idx = destinations.findIndex(d => d.id === id);
+        const targetIdx = idx + delta;
+        if (idx === -1 || targetIdx < 0 || targetIdx >= destinations.length) return;
+        const [moved] = destinations.splice(idx, 1);
+        destinations.splice(targetIdx, 0, moved);
+        renderDestinations(); drawActiveRoute(); saveAutosave();
+    }
+
+    function openEditDestModal(id) {
+        const d = destinations.find(x => x.id === id);
+        if (!d) return;
+        document.getElementById('editDestId').value = d.id;
+        document.getElementById('editDestName').value = d.name || '';
+        document.getElementById('editDestLat').value = d.lat;
+        document.getElementById('editDestLng').value = d.lng;
+        document.getElementById('editDestToll').value = d.tolPerTrip ?? 0;
+        document.getElementById('editDestDwell').value = d.dwellMin ?? 20;
+        document.getElementById('editDestSelected').checked = Boolean(d.selected);
+        editDestModalInstance.show();
+    }
+
+    function saveDestFromModal() {
+        const id = Number(document.getElementById('editDestId').value);
+        const d = destinations.find(x => x.id === id);
+        if (!d) return;
+        const lat = parseFloat(document.getElementById('editDestLat').value);
+        const lng = parseFloat(document.getElementById('editDestLng').value);
+        if (isNaN(lat) || isNaN(lng)) return alert("Koordinat Latitude / Longitude tidak valid.");
+        d.name = (document.getElementById('editDestName').value || '').trim() || `Titik #${id}`;
+        d.lat = Number(lat.toFixed(7));
+        d.lng = Number(lng.toFixed(7));
+        d.tolPerTrip = Math.max(0, parseFloat(document.getElementById('editDestToll').value) || 0);
+        d.tollId = "CUSTOM";
+        d.dwellMin = Math.max(0, parseInt(document.getElementById('editDestDwell').value, 10) || 0);
+        d.selected = document.getElementById('editDestSelected').checked;
+        activeDestId = d.id;
+        editDestModalInstance.hide();
+        renderDestinations(); drawActiveRoute(); saveAutosave();
+    }
 
     // MAP & DESTINATIONS
     function initTollPresetDropdown() {
@@ -1190,8 +1218,7 @@
     function renderDestinations() {
         const tbody = document.getElementById('destTableBody');
         const cardWrap = document.getElementById('destCardWrap');
-        tbody.innerHTML = '';
-        cardWrap.innerHTML = '';
+        tbody.innerHTML = ''; cardWrap.innerHTML = '';
         destMarkers.forEach(m => map && map.removeLayer(m)); destMarkers = [];
 
         if (!destinations.length) {
@@ -1224,7 +1251,13 @@
                 <td onclick="event.stopPropagation()"><select class="form-select form-select-sm" onchange="changeDestTollPreset(${d.id}, this.value)">${presetOptions}</select></td>
                 <td class="text-end" onclick="event.stopPropagation()"><input type="number" class="form-control form-control-sm text-end" value="${d.tolPerTrip}" step="1000" onchange="changeDestTollFee(${d.id}, this.value)"></td>
                 <td class="text-center fw-bold text-primary">${d.eta || '-'}</td>
-                <td class="no-print text-center" onclick="event.stopPropagation()"><button class="btn btn-sm btn-outline-danger py-0" onclick="removeDest(${d.id})"><i class="fas fa-times"></i></button></td>
+                <td class="no-print text-center" onclick="event.stopPropagation()">
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-primary py-0 px-1" title="Edit Stop" onclick="openEditDestModal(${d.id})"><i class="fas fa-pen"></i></button>
+                        <button class="btn btn-outline-secondary py-0 px-1" title="Naik" onclick="moveDest(${d.id}, -1)" ${idx === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
+                        <button class="btn btn-outline-danger py-0 px-1" title="Hapus" onclick="removeDest(${d.id})"><i class="fas fa-times"></i></button>
+                    </div>
+                </td>
             `;
             tbody.appendChild(tr);
 
@@ -1236,7 +1269,7 @@
             col.innerHTML = `
                 <div class="card border ${isActive ? 'active-card' : ''}" onclick="selectDestination(${d.id})" style="cursor:pointer;">
                     <div class="card-body p-2">
-                        <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="drag-handle no-print" title="Drag urutan"><i class="fas fa-grip-vertical"></i></span>
                                 <div class="form-check mb-0" onclick="event.stopPropagation()">
@@ -1244,9 +1277,14 @@
                                     <label class="form-check-label fw-bold small">#${idx + 1} ${d.name}</label>
                                 </div>
                             </div>
-                            <span class="badge bg-primary">ETA ${d.eta || '-'}</span>
+                            <div class="d-flex align-items-center gap-1 no-print" onclick="event.stopPropagation()">
+                                <span class="badge bg-primary">ETA ${d.eta || '-'}</span>
+                                <button class="btn btn-sm btn-outline-primary py-0 px-1" onclick="openEditDestModal(${d.id})"><i class="fas fa-pen"></i></button>
+                                <button class="btn btn-sm btn-outline-secondary py-0 px-1" onclick="moveDest(${d.id}, -1)" ${idx === 0 ? 'disabled' : ''}><i class="fas fa-arrow-up"></i></button>
+                                <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="removeDest(${d.id})"><i class="fas fa-times"></i></button>
+                            </div>
                         </div>
-                        <div class="small text-muted mt-1">${d.lat.toFixed(5)}, ${d.lng.toFixed(5)} • Tol: <b>${formatIDR(d.tolPerTrip)}</b></div>
+                        <div class="small text-muted mt-1">${d.lat.toFixed(5)}, ${d.lng.toFixed(5)} • Tol: <b>${formatIDR(d.tolPerTrip)}</b> • Dwell: ${d.dwellMin ?? 20}m</div>
                     </div>
                 </div>
             `;
@@ -1379,11 +1417,9 @@
 
     function renderAnalysis(tTon, tM3) {
         if (tTon === 0 && tM3 === 0) {
-            lastComputedFleet = [];
-            lastOptimalText = 'Belum ada material';
+            lastComputedFleet = []; lastOptimalText = 'Belum ada material';
             document.getElementById('optimalFleetText').textContent = lastOptimalText;
-            renderFleetViews();
-            return;
+            renderFleetViews(); return;
         }
         const km = parseFloat(document.getElementById('jarakKm').value) || 0, mult = parseFloat(document.getElementById('tripDirection').value) || 2;
         const hBbm = parseFloat(document.getElementById('hargaBBM').value) || 0, tolPerTrip = parseFloat(document.getElementById('biayaTol').value) || 0;
@@ -1409,8 +1445,7 @@
     function renderFleetViews() {
         const body = document.getElementById('analysisBody');
         const cardWrap = document.getElementById('fleetCardWrap');
-        body.innerHTML = '';
-        cardWrap.innerHTML = '';
+        body.innerHTML = ''; cardWrap.innerHTML = '';
         if (!lastComputedFleet.length) {
             body.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-3">Tambahkan material untuk melihat analisis armada.</td></tr>';
             cardWrap.innerHTML = '<div class="col-12 text-center text-muted py-3">Tambahkan material untuk melihat analisis armada.</div>';
@@ -1424,17 +1459,15 @@
             const col = document.createElement('div');
             col.className = 'col-12 col-sm-6 col-lg-4';
             col.innerHTML = `
-                <div class="card border h-100 ${item.isBest ? 'best-card' : ''}">
-                    <div class="card-body p-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-bold">${item.truck.name}</span>
-                            ${item.isBest ? '<span class="badge bg-success">Optimal</span>' : `<span class="badge bg-light text-dark border">${item.trips}x</span>`}
-                        </div>
-                        <div class="small text-muted mb-2">Kapasitas: ${item.truck.ton}T / ${item.truck.m3}m³ • Skor: <span class="${statusClass}">${item.combinedScore}%</span></div>
-                        <div class="small">Sendiri: <b class="text-success">${formatIDR(item.totalSendiri)}</b></div>
-                        <div class="small">Sewa: <b class="text-primary">${formatIDR(item.totalSewa)}</b></div>
+                <div class="card border h-100 ${item.isBest ? 'best-card' : ''}"><div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold">${item.truck.name}</span>
+                        ${item.isBest ? '<span class="badge bg-success">Optimal</span>' : `<span class="badge bg-light text-dark border">${item.trips}x</span>`}
                     </div>
-                </div>
+                    <div class="small text-muted mb-2">Kapasitas: ${item.truck.ton}T / ${item.truck.m3}m³ • Skor: <span class="${statusClass}">${item.combinedScore}%</span></div>
+                    <div class="small">Sendiri: <b class="text-success">${formatIDR(item.totalSendiri)}</b></div>
+                    <div class="small">Sewa: <b class="text-primary">${formatIDR(item.totalSewa)}</b></div>
+                </div></div>
             `;
             cardWrap.appendChild(col);
         });
@@ -1479,9 +1512,7 @@
         doc.autoTable({ startY: doc.lastAutoTable.finalY + 6, head: [['No', 'Daftar Material Muatan', 'Satuan', 'Qty', 'Total Kumulatif']], body: matRows, theme: 'striped', headStyles: { fillColor: [30, 82, 152] }, styles: { fontSize: 7.8 } });
 
         const paramRows = [
-            ['Kode Pengiriman', code],
-            ['Nama Customer', cust],
-            ['Tanggal Kirim', tgl],
+            ['Kode Pengiriman', code], ['Nama Customer', cust], ['Tanggal Kirim', tgl],
             ['Jarak Rute (KM)', Number(document.getElementById('jarakKm').value || 0).toFixed(2).replace('.', ',')],
             ['Beban Muatan', `${document.getElementById('totalKgDisplay').textContent} kg | ${document.getElementById('totalTonDisplay').textContent} Ton`],
             ['Estimasi Volume', `${document.getElementById('totalM3Display').textContent} m³`],
@@ -1500,16 +1531,11 @@
             ["LAPORAN RENCANA PENGIRIMAN — GRAND MITRA BANGUNAN"],
             ["Kode Pengiriman", code, "Nama Customer", cust, "Tanggal Kirim", tgl],
             ["Lurus (km)", Number(lastStraightKm.toFixed(2)), "Rute Jalan (km)", Number(lastRoadKm.toFixed(2)), "Est. Waktu (mnt)", lastDurationMin, "Efisiensi Rute (%)", lastRouteEff],
-            [],
-            ["DESTINATION POINT"],
-            ["Seq", "Nama", "Lat, Lng", "Preset Tol", "Tol/Trip", "ETA"],
+            [], ["DESTINATION POINT"], ["Seq", "Nama", "Lat, Lng", "Preset Tol", "Tol/Trip", "ETA"],
             ...destinations.map((d, i) => [d.selected ? `STOP ${i + 1}` : 'Off', d.name, `${d.lat}, ${d.lng}`, d.tollId, d.tolPerTrip, d.eta || '-']),
-            [],
-            ["MATERIAL MUATAN"],
-            ["No", "Material", "Berat (kg)", "Vol (m3)", "Qty", "Total Berat", "Total Vol"],
+            [], ["MATERIAL MUATAN"], ["No", "Material", "Berat (kg)", "Vol (m3)", "Qty", "Total Berat", "Total Vol"],
             ...materialItems.map((m, i) => [i + 1, m.name, m.weight, m.volume, m.qty, m.weight * m.qty, m.volume * m.qty]),
-            [],
-            ["Rekomendasi Optimal", lastOptimalText]
+            [], ["Rekomendasi Optimal", lastOptimalText]
         ];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Rencana_Pengiriman");
@@ -1519,6 +1545,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         itemModalInstance = new bootstrap.Modal(document.getElementById('itemModal'));
         detailModalInstance = new bootstrap.Modal(document.getElementById('detailModal'));
+        editDestModalInstance = new bootstrap.Modal(document.getElementById('editDestModal'));
         initTollPresetDropdown();
         loadAutosave();
         syncAllViewButtons();
