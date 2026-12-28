@@ -483,7 +483,7 @@
                         </div>
                         <div class="col-6">
                             <label class="form-label small fw-bold">Volume Satuan (m³)</label>
-                            <input type="number" id="modalManualVolume" class="form-control form-control-sm" step="0.001" min="0" value="1">
+                            <input type="number" id="modalManualVolume" class="form-control form-control-sm" step="0.0000001" min="0" value="0.0000001">
                         </div>
                     </div>
                 </div>
@@ -585,6 +585,7 @@
     let lastOptimalText = "Belum ada material";
     let lastComputedFleet = [];
     let dbRecords = [];
+    let detailCache = new Map();
     let pendingDetailPayload = null;
     let isHeaderVisible = false;
 
@@ -760,6 +761,10 @@
         document.getElementById('sheetsWebhookUrl').value = DEFAULT_SHEETS_WEBHOOK_URL;
         document.getElementById('deliveryDate').value = todayISO();
         try {
+            const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+            list.forEach(item => {
+                if (item && item.shipmentCode) detailCache.set(item.shipmentCode.toLowerCase(), item);
+            });
             const raw = localStorage.getItem(STORAGE_AUTOSAVE_KEY);
             if (!raw) {
                 document.getElementById('shipmentCode').value = generateShipmentCode();
@@ -802,11 +807,40 @@
     }
 
     function saveToLocalHistory(payload) {
+        if (!payload || !payload.shipmentCode) return;
+        detailCache.set(payload.shipmentCode.toLowerCase(), payload);
         const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
-        const idx = list.findIndex(x => x.shipmentCode === payload.shipmentCode);
+        const idx = list.findIndex(x => (x.shipmentCode || '').toLowerCase() === payload.shipmentCode.toLowerCase());
         if (idx > -1) list[idx] = payload;
         else list.unshift(payload);
         localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list.slice(0, 200)));
+    }
+
+    function saveBatchToLocalHistory(items) {
+        if (!Array.isArray(items) || !items.length) return;
+        const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+        const mapHistory = new Map(list.map(x => [(x.shipmentCode || '').toLowerCase(), x]));
+        items.forEach(item => {
+            const rawData = item.data || item;
+            const code = rawData.shipmentCode || item.shipmentCode;
+            if (!code) return;
+            const key = code.toLowerCase();
+            const existing = mapHistory.get(key) || {};
+            const normalized = {
+                ...existing,
+                ...rawData,
+                shipmentCode: code,
+                customerName: rawData.customerName || item.customerName || existing.customerName || 'Customer Umum',
+                deliveryDate: rawData.deliveryDate || item.deliveryDate || existing.deliveryDate || '-',
+                updatedAt: rawData.updatedAt || item.updatedAt || existing.updatedAt || '',
+                destinations: Array.isArray(rawData.destinations) ? rawData.destinations : (existing.destinations || []),
+                materialItems: Array.isArray(rawData.materialItems) ? rawData.materialItems : (existing.materialItems || []),
+                summary: rawData.summary || item.summary || existing.summary || { optimalFleet: item.optimalFleet || '-' }
+            };
+            mapHistory.set(key, normalized);
+            detailCache.set(key, normalized);
+        });
+        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(Array.from(mapHistory.values()).slice(0, 200)));
     }
 
     async function sendToSpreadsheet() {
@@ -833,37 +867,52 @@
 
     async function fetchDatabaseList(showAlert = false) {
         const url = (document.getElementById('sheetsWebhookUrl').value || '').trim() || DEFAULT_SHEETS_WEBHOOK_URL;
-        const localList = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]').map(x => ({
-            shipmentCode: x.shipmentCode,
-            customerName: x.customerName || 'Customer Umum',
-            deliveryDate: x.deliveryDate || '-',
-            itemCount: (x.materialItems || []).length,
-            stopCount: (x.destinations || []).length,
-            optimalFleet: x.summary?.optimalFleet || '-',
-            updatedAt: x.updatedAt || '',
-            source: 'local'
-        }));
+        const localHistory = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+        const localList = localHistory.map(x => {
+            if (x && x.shipmentCode) detailCache.set(x.shipmentCode.toLowerCase(), x);
+            return {
+                shipmentCode: x.shipmentCode,
+                customerName: x.customerName || 'Customer Umum',
+                deliveryDate: x.deliveryDate || '-',
+                itemCount: (x.materialItems || []).length,
+                stopCount: (x.destinations || []).length,
+                optimalFleet: x.summary?.optimalFleet || '-',
+                updatedAt: x.updatedAt || '',
+                source: 'local'
+            };
+        });
+
+        // Tampilkan data lokal lebih dulu agar UI responsif instan
+        if (localList.length) {
+            dbRecords = localList;
+            renderDbView();
+        }
 
         try {
             const res = await fetch(`${url}?list=1&limit=100`);
             const json = await res.json();
             if (json && json.ok && Array.isArray(json.items)) {
+                saveBatchToLocalHistory(json.items);
                 const merged = new Map();
                 localList.forEach(item => merged.set(item.shipmentCode.toLowerCase(), item));
                 json.items.forEach(item => {
                     const key = (item.shipmentCode || '').toLowerCase();
                     const existing = merged.get(key);
+                    const cached = detailCache.get(key);
                     merged.set(key, {
                         ...item,
                         deliveryDate: item.deliveryDate || existing?.deliveryDate || '-',
+                        itemCount: item.itemCount ?? cached?.materialItems?.length ?? existing?.itemCount ?? 0,
+                        stopCount: item.stopCount ?? cached?.destinations?.length ?? existing?.stopCount ?? 0,
+                        optimalFleet: item.optimalFleet || cached?.summary?.optimalFleet || existing?.optimalFleet || '-',
                         source: 'sheet'
                     });
                 });
                 dbRecords = Array.from(merged.values());
-                document.getElementById('dbSyncStatus').innerHTML = `<span class="text-success fw-bold">Sinkron Spreadsheet</span> (${json.items.length} baris • Terbaru di atas)`;
+                document.getElementById('dbSyncStatus').innerHTML = `<span class="text-success fw-bold">Sinkron Spreadsheet & Cache Lokal</span> (${json.items.length} baris • Terbaru di atas)`;
                 dbPage = 1;
                 renderDbView();
-                if (showAlert) alert("Daftar database berhasil disinkronkan dari Spreadsheet.");
+                if (showAlert) alert("Daftar database berhasil disinkronkan & di-cache ke LocalStorage.");
                 return;
             }
         } catch (e) {}
@@ -936,25 +985,7 @@
         document.getElementById('dbNextBtn').disabled = dbPage >= totalPages;
     }
 
-    async function inspectCodeDetail(code) {
-        const cleanCode = String(code || '').trim();
-        if (!cleanCode) return alert("Kode unik pengiriman kosong.");
-        const url = (document.getElementById('sheetsWebhookUrl').value || '').trim() || DEFAULT_SHEETS_WEBHOOK_URL;
-        let payload = null;
-        try {
-            const res = await fetch(`${url}?code=${encodeURIComponent(cleanCode)}`);
-            const json = await res.json();
-            if (json && json.ok && json.data) {
-                payload = { ...json.data, shipmentCode: json.data.shipmentCode || cleanCode, customerName: json.data.customerName || 'Customer Umum', deliveryDate: json.data.deliveryDate || '-', updatedAt: json.data.updatedAt || '' };
-                saveToLocalHistory(payload);
-            }
-        } catch (e) {}
-        if (!payload) {
-            const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
-            payload = list.find(x => (x.shipmentCode || '').toLowerCase() === cleanCode.toLowerCase()) || null;
-        }
-        if (!payload) return alert(`Detail kode ${cleanCode} tidak ditemukan.`);
-
+    function renderDetailModalContent(payload) {
         pendingDetailPayload = payload;
         document.getElementById('detailCodeTitle').textContent = payload.shipmentCode;
         const stopsHtml = (payload.destinations || []).map((d, i) => `<tr><td>#${i + 1}</td><td>${d.name}</td><td>${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)}</td><td>${formatIDR(d.tolPerTrip || 0)}</td><td>${d.eta || '-'}</td></tr>`).join('') || '<tr><td colspan="5" class="text-center text-muted">-</td></tr>';
@@ -976,7 +1007,57 @@
             saveAutosave();
             detailModalInstance.hide();
         };
-        detailModalInstance.show();
+    }
+
+    async function inspectCodeDetail(code) {
+        const cleanCode = String(code || '').trim();
+        if (!cleanCode) return alert("Kode unik pengiriman kosong.");
+        const key = cleanCode.toLowerCase();
+
+        // 1. Cek Memori Cache & LocalStorage terlebih dahulu agar modal terbuka instan (0ms)
+        let cachedPayload = detailCache.get(key) || null;
+        if (!cachedPayload) {
+            const list = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '[]');
+            cachedPayload = list.find(x => (x.shipmentCode || '').toLowerCase() === key) || null;
+            if (cachedPayload) detailCache.set(key, cachedPayload);
+        }
+
+        const hasFullCache = Boolean(cachedPayload && ((cachedPayload.destinations && cachedPayload.destinations.length) || (cachedPayload.materialItems && cachedPayload.materialItems.length)));
+        if (cachedPayload) {
+            renderDetailModalContent(cachedPayload);
+            detailModalInstance.show();
+            if (hasFullCache) return; // Sudah lengkap di LocalStorage, langsung selesai tanpa delay
+        }
+
+        // 2. Jika belum ada di LocalStorage atau belum lengkap, ambil dari Spreadsheet
+        const url = (document.getElementById('sheetsWebhookUrl').value || '').trim() || DEFAULT_SHEETS_WEBHOOK_URL;
+        if (!cachedPayload) {
+            document.getElementById('detailCodeTitle').textContent = cleanCode;
+            document.getElementById('detailModalBody').innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Memuat detail dari Spreadsheet...</div>';
+            detailModalInstance.show();
+        }
+
+        try {
+            const res = await fetch(`${url}?code=${encodeURIComponent(cleanCode)}`);
+            const json = await res.json();
+            if (json && json.ok && json.data) {
+                const freshPayload = {
+                    ...json.data,
+                    shipmentCode: json.data.shipmentCode || cleanCode,
+                    customerName: json.data.customerName || 'Customer Umum',
+                    deliveryDate: json.data.deliveryDate || '-',
+                    updatedAt: json.data.updatedAt || ''
+                };
+                saveToLocalHistory(freshPayload);
+                renderDetailModalContent(freshPayload);
+                return;
+            }
+        } catch (e) {}
+
+        if (!cachedPayload) {
+            detailModalInstance.hide();
+            alert(`Detail kode ${cleanCode} tidak ditemukan.`);
+        }
     }
 
     // MODAL & MATERIAL CRUD
@@ -1004,7 +1085,7 @@
             filterCatalogOptions();
             document.getElementById('modalManualName').value = '';
             document.getElementById('modalManualWeight').value = '1';
-            document.getElementById('modalManualVolume').value = '1';
+            document.getElementById('modalManualVolume').value = '0.0000001';
             document.getElementById('modalQty').value = '1';
         }
         toggleModalMode(); syncCatalogSpec(); itemModalInstance.show();
