@@ -1,0 +1,1806 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flow Data Project - Monitoring & Dokumen</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PapaParse untuk parsing CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar untuk tabel di layar kecil */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-12">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
+                        <i data-lucide="folder-kanban" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Project Flow</h1>
+                        <p class="text-xs text-slate-500 hidden sm:block">Sistem Tracking Dokumen & Status Order</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <!-- Role Switcher Badge / Button -->
+                    <button onclick="toggleRoleModal()" id="btnRoleSwitch" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors" title="Ganti Hak Akses (Sales / Admin)">
+                        <i id="roleIcon" data-lucide="eye" class="w-4 h-4 text-slate-500"></i>
+                        <span id="roleLabel">Mode: Sales</span>
+                    </button>
+
+                    <button onclick="syncFromSheetOrCSV()" id="btnSync" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors" title="Sinkronisasi ulang dari Google Sheet">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Sync Sheet</span>
+                    </button>
+                    <button onclick="openModal()" id="btnTambahData" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-all active:scale-95">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Tambah Data</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
+
+        <!-- Toast / Notification Banner -->
+        <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium transition-all transform translate-y-2">
+            <i id="toastIcon" data-lucide="check-circle" class="w-5 h-5"></i>
+            <span id="toastMessage">Pesan notifikasi</span>
+        </div>
+
+        <!-- Dashboard Score Cards -->
+        <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+            <!-- Card 1: Total Project -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">Total Project</span>
+                    <div class="p-2 bg-blue-50 text-blue-600 rounded-xl">
+                        <i data-lucide="briefcase" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h3 id="scoreTotal" class="text-2xl sm:text-3xl font-bold text-slate-900">0</h3>
+                    <p class="text-xs text-slate-400 mt-1">Semua data tercatat</p>
+                </div>
+            </div>
+
+            <!-- Card 2: Total Nilai Order Final -->
+            <div class="col-span-2 lg:col-span-1 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">Nilai Order Final</span>
+                    <div class="p-2 bg-teal-50 text-teal-600 rounded-xl">
+                        <i data-lucide="banknote" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h3 id="scoreNilaiOrder" class="text-lg sm:text-xl font-bold text-slate-900 break-words">Rp 0</h3>
+                    <p id="scoreNilaiLunas" class="text-xs text-teal-600 font-medium mt-1">Lunas: Rp 0</p>
+                </div>
+            </div>
+
+            <!-- Card 3: PO Supplier (Order) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">Total Project</span>
+                    <div class="p-2 bg-blue-50 text-blue-600 rounded-xl">
+                        <i data-lucide="briefcase" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h3 id="scoreTotal" class="text-2xl sm:text-3xl font-bold text-slate-900">0</h3>
+                    <p class="text-xs text-slate-400 mt-1">Semua data tercatat</p>
+                </div>
+            </div>
+
+            <!-- Card 2: PO Supplier (Order) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">PO Supplier</span>
+                    <div class="p-2 bg-amber-50 text-amber-600 rounded-xl">
+                        <i data-lucide="shopping-cart" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="flex items-baseline gap-2">
+                        <h3 id="scoreOrder" class="text-2xl sm:text-3xl font-bold text-slate-900">0</h3>
+                        <span id="scoreOrderSub" class="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">0 Blm</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Status Sudah Order</p>
+                </div>
+            </div>
+
+            <!-- Card 3: Sales Order (Terkirim) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">Pengiriman (SO)</span>
+                    <div class="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+                        <i data-lucide="truck" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="flex items-baseline gap-2">
+                        <h3 id="scoreKirim" class="text-2xl sm:text-3xl font-bold text-slate-900">0</h3>
+                        <span id="scoreKirimSub" class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">0 Blm</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Status Terkirim</p>
+                </div>
+            </div>
+
+            <!-- Card 4: Pelunasan (Lunas) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-medium text-slate-500">Pelunasan</span>
+                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="badge-check" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="flex items-baseline gap-2">
+                        <h3 id="scoreLunas" class="text-2xl sm:text-3xl font-bold text-slate-900">0</h3>
+                        <span id="scoreLunasSub" class="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">0 Blm</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Status Lunas</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Table / Card Section -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Table Toolbar (Search, View Mode & Page Size) -->
+            <div class="p-4 sm:p-5 border-b border-slate-200 space-y-3">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="relative flex-1 max-w-md">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" onkeyup="handleSearch()" placeholder="Cari Konsumen, PIC Sales, atau Keterangan..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all">
+                    </div>
+                    
+                    <div class="flex flex-wrap items-center justify-between md:justify-end gap-2 sm:gap-3">
+                        <!-- View Mode Switcher (Table vs Card) -->
+                        <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                            <button type="button" id="btnViewTable" onclick="setViewMode('table')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+                                <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                                <span>Table</span>
+                            </button>
+                            <button type="button" id="btnViewCard" onclick="setViewMode('card')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-600 shadow-2xs transition-all">
+                                <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                                <span>Card</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+                            <label for="pageSizeSelect" class="whitespace-nowrap">Tampilkan:</label>
+                            <select id="pageSizeSelect" onchange="changePageSize()" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="5">5</option>
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                        </div>
+                        <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-colors" title="Download Data CSV">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Export</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filter Bar Status -->
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                    <span class="text-xs font-semibold text-slate-500 inline-flex items-center gap-1 mr-1">
+                        <i data-lucide="filter" class="w-3.5 h-3.5"></i> Filter Status:
+                    </span>
+                    <select id="filterPoSupplier" onchange="handleSearch()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="ALL">PO Supplier: Semua</option>
+                        <option value="Order">PO Supplier: Order</option>
+                        <option value="Belum">PO Supplier: Belum</option>
+                    </select>
+                    <select id="filterSalesOrder" onchange="handleSearch()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="ALL">Sales Order: Semua</option>
+                        <option value="Terkirim">Sales Order: Terkirim</option>
+                        <option value="Belum">Sales Order: Belum</option>
+                    </select>
+                    <select id="filterPelunasan" onchange="handleSearch()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="ALL">Pelunasan: Semua</option>
+                        <option value="Lunas">Pelunasan: Lunas</option>
+                        <option value="Belum">Pelunasan: Belum</option>
+                    </select>
+                    <button type="button" id="btnResetFilter" onclick="resetFilters()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Responsive Table Wrapper -->
+            <div id="tableViewContainer" class="hidden overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                            <th class="py-3.5 px-4 whitespace-nowrap">Konsumen & Keterangan</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">Tgl Order & PIC</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">Nilai Order Final</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">Dokumen Awal</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">PO Supplier</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">Sales Order & SJ</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">Faktur & TOP</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">Jatuh Tempo</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">Pelunasan</th>
+                            <th id="thAksi" class="hidden py-3.5 px-4 text-center whitespace-nowrap sticky right-0 bg-slate-50 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.03)]">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Data rows injected via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Responsive Card View Wrapper -->
+            <div id="cardViewContainer" class="p-4 sm:p-5 bg-slate-50/50">
+                <div id="cardGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Cards injected via JS -->
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden py-12 px-4 text-center">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-slate-100 text-slate-400 mb-3">
+                    <i data-lucide="folder-open" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-sm font-semibold text-slate-900">Tidak ada data ditemukan</h3>
+                <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Belum ada data project yang tersimpan atau pencarian tidak cocok. Klik tombol "Tambah Data" untuk memulai.</p>
+            </div>
+
+            <!-- Pagination Footer -->
+            <div class="px-4 py-3.5 border-t border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-600">
+                <div id="paginationInfo">Menampilkan 0 - 0 dari 0 data</div>
+                <div class="flex items-center gap-1.5" id="paginationControls">
+                    <!-- Pagination buttons injected via JS -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL FORM TAMBAH / EDIT DATA -->
+    <div id="formModal" class="fixed inset-0 z-40 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-xs transition-opacity">
+        <div class="flex min-h-full items-center justify-center p-3 sm:p-6">
+            <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
+                <!-- Modal Header -->
+                <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between sticky top-0 z-10">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-2 bg-blue-100 text-blue-600 rounded-xl">
+                            <i data-lucide="file-plus-2" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 id="modalTitle" class="text-base sm:text-lg font-bold text-slate-900">Tambah Data Project</h2>
+                            <p class="text-xs text-slate-500">Gambar otomatis dikompresi ke Base64 hemat memori</p>
+                        </div>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Modal Body (Form) -->
+                <form id="projectForm" onsubmit="saveProject(event)" class="p-5 space-y-6 max-h-[80vh] overflow-y-auto">
+                    <input type="hidden" id="editId">
+
+                    <!-- Section 1: Informasi Utama -->
+                    <div class="space-y-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                            <i data-lucide="user-check" class="w-4 h-4"></i> 1. Informasi Project, Nilai & Keterangan
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="sm:col-span-3 md:col-span-1">
+                                <label for="konsumen" class="block text-xs font-semibold text-slate-700 mb-1">Nama Konsumen / Kontraktor <span class="text-rose-500">*</span></label>
+                                <input type="text" id="konsumen" required placeholder="PT. Maju Jaya..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label for="tglOrder" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Order <span class="text-rose-500">*</span></label>
+                                <input type="date" id="tglOrder" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label for="picSales" class="block text-xs font-semibold text-slate-700 mb-1">PIC Sales <span class="text-rose-500">*</span></label>
+                                <input type="text" id="picSales" required placeholder="Nama Sales..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="nilaiOrder" class="block text-xs font-semibold text-slate-700 mb-1">Nilai Order Final (Rp)</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500">Rp</span>
+                                    <input type="text" id="nilaiOrder" oninput="formatRupiahInput(this)" placeholder="116.000.000" class="w-full pl-9 pr-3 py-2 text-sm font-semibold text-slate-800 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="keterangan" class="block text-xs font-semibold text-slate-700 mb-1">Keterangan Item / Material</label>
+                                <input type="text" id="keterangan" placeholder="Contoh: hollow, skrup" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Dokumen Awal (Permintaan RFQ, Penawaran RFQ, PO Kontraktor, PR) -->
+                    <div class="space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
+                                <i data-lucide="file-text" class="w-4 h-4"></i> 2. Dokumen Awal (Upload / Paste Gambar)
+                            </h3>
+                            <span class="text-[11px] text-slate-500 bg-blue-50/70 px-2 py-0.5 rounded-md">💡 Klik kotak lalu tekan <b>Ctrl+V</b> untuk paste screenshot</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <!-- Permintaan RFQ -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgPermintaanRfq')" onclick="setActivePasteField('imgPermintaanRfq', this)" class="paste-zone bg-slate-50 p-3 rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">Permintaan RFQ</label>
+                                    <button type="button" onclick="pasteFromClipboardBtn('imgPermintaanRfq', event)" class="inline-flex items-center gap-1 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-0.5 rounded-md shadow-2xs transition-colors" title="Tempel gambar dari clipboard">
+                                        <i data-lucide="clipboard-paste" class="w-3 h-3"></i> Paste
+                                    </button>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgPermintaanRfq')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                                <div id="preview_imgPermintaanRfq" class="mt-2 hidden relative group">
+                                    <img src="" alt="Preview Permintaan RFQ" class="h-20 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgPermintaanRfq')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+
+                            <!-- Penawaran (RFQ) -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgRfq')" onclick="setActivePasteField('imgRfq', this)" class="paste-zone bg-slate-50 p-3 rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">Penawaran (RFQ)</label>
+                                    <button type="button" onclick="pasteFromClipboardBtn('imgRfq', event)" class="inline-flex items-center gap-1 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-0.5 rounded-md shadow-2xs transition-colors" title="Tempel gambar dari clipboard">
+                                        <i data-lucide="clipboard-paste" class="w-3 h-3"></i> Paste
+                                    </button>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgRfq')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                                <div id="preview_imgRfq" class="mt-2 hidden relative group">
+                                    <img src="" alt="Preview RFQ" class="h-20 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgRfq')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+
+                            <!-- PO Kontraktor -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgPoKontraktor')" onclick="setActivePasteField('imgPoKontraktor', this)" class="paste-zone bg-slate-50 p-3 rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">PO Kontraktor</label>
+                                    <button type="button" onclick="pasteFromClipboardBtn('imgPoKontraktor', event)" class="inline-flex items-center gap-1 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-0.5 rounded-md shadow-2xs transition-colors" title="Tempel gambar dari clipboard">
+                                        <i data-lucide="clipboard-paste" class="w-3 h-3"></i> Paste
+                                    </button>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgPoKontraktor')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                                <div id="preview_imgPoKontraktor" class="mt-2 hidden relative">
+                                    <img src="" alt="Preview PO Kontraktor" class="h-20 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgPoKontraktor')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+
+                            <!-- Purchase Request -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgPr')" onclick="setActivePasteField('imgPr', this)" class="paste-zone bg-slate-50 p-3 rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">Purchase Request (PR)</label>
+                                    <button type="button" onclick="pasteFromClipboardBtn('imgPr', event)" class="inline-flex items-center gap-1 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-0.5 rounded-md shadow-2xs transition-colors" title="Tempel gambar dari clipboard">
+                                        <i data-lucide="clipboard-paste" class="w-3 h-3"></i> Paste
+                                    </button>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgPr')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                                <div id="preview_imgPr" class="mt-2 hidden relative">
+                                    <img src="" alt="Preview PR" class="h-20 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgPr')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Pengadaan & Pengiriman (PO Supplier, SO, Surat Jalan) -->
+                    <div class="space-y-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                            <i data-lucide="truck" class="w-4 h-4"></i> 3. Pengadaan & Pengiriman
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <!-- PO Supplier -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgPoSupplier')" onclick="setActivePasteField('imgPoSupplier', this)" class="paste-zone bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between gap-1">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">PO Supplier</label>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="pasteFromClipboardBtn('imgPoSupplier', event)" class="inline-flex items-center gap-0.5 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-1.5 py-0.5 rounded-md shadow-2xs" title="Tempel gambar">
+                                            <i data-lucide="clipboard-paste" class="w-3 h-3"></i>
+                                        </button>
+                                        <select id="statusPoSupplier" onclick="event.stopPropagation()" class="text-xs font-semibold px-2 py-0.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500">
+                                            <option value="Belum">Belum</option>
+                                            <option value="Order">Order</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgPoSupplier')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 cursor-pointer">
+                                <div id="preview_imgPoSupplier" class="mt-2 hidden relative">
+                                    <img src="" alt="Preview PO Supplier" class="h-20 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgPoSupplier')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+
+                            <!-- Sales Order -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgSalesOrder')" onclick="setActivePasteField('imgSalesOrder', this)" class="paste-zone bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between gap-1">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">Sales Order</label>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="pasteFromClipboardBtn('imgSalesOrder', event)" class="inline-flex items-center gap-0.5 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-1.5 py-0.5 rounded-md shadow-2xs" title="Tempel gambar">
+                                            <i data-lucide="clipboard-paste" class="w-3 h-3"></i>
+                                        </button>
+                                        <select id="statusSalesOrder" onclick="event.stopPropagation()" class="text-xs font-semibold px-2 py-0.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500">
+                                            <option value="Belum">Belum</option>
+                                            <option value="Terkirim">Terkirim</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgSalesOrder')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 cursor-pointer">
+                                <div id="preview_imgSalesOrder" class="mt-2 hidden relative">
+                                    <img src="" alt="Preview SO" class="h-20 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgSalesOrder')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+
+                            <!-- Surat Jalan -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgSuratJalan')" onclick="setActivePasteField('imgSuratJalan', this)" class="paste-zone bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">Surat Jalan</label>
+                                    <button type="button" onclick="pasteFromClipboardBtn('imgSuratJalan', event)" class="inline-flex items-center gap-1 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-0.5 rounded-md shadow-2xs transition-colors" title="Tempel gambar">
+                                        <i data-lucide="clipboard-paste" class="w-3 h-3"></i> Paste
+                                    </button>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgSuratJalan')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 cursor-pointer">
+                                <div id="preview_imgSuratJalan" class="mt-2 hidden relative">
+                                    <img src="" alt="Preview SJ" class="h-20 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgSuratJalan')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 4: Penagihan & Pelunasan -->
+                    <div class="space-y-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                            <i data-lucide="wallet" class="w-4 h-4"></i> 4. Penagihan & Pelunasan
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Faktur Penagihan & TOP -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgFaktur')" onclick="setActivePasteField('imgFaktur', this)" class="paste-zone bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">Faktur Penagihan</label>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="pasteFromClipboardBtn('imgFaktur', event)" class="inline-flex items-center gap-1 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-1 rounded-md shadow-2xs" title="Tempel gambar">
+                                            <i data-lucide="clipboard-paste" class="w-3 h-3"></i> Paste
+                                        </button>
+                                        <span class="text-xs text-slate-500">TOP:</span>
+                                        <input type="text" id="top" onclick="event.stopPropagation()" placeholder="30 Hari / COD" class="w-28 px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgFaktur')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 cursor-pointer">
+                                <div id="preview_imgFaktur" class="mt-2 hidden relative">
+                                    <img src="" alt="Preview Faktur" class="h-24 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgFaktur')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+
+                            <!-- Transfer Pelunasan -->
+                            <div tabindex="0" onpaste="handlePaste(event, 'imgPelunasan')" onclick="setActivePasteField('imgPelunasan', this)" class="paste-zone bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="text-xs font-semibold text-slate-700 cursor-pointer">Transfer Pelunasan</label>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="pasteFromClipboardBtn('imgPelunasan', event)" class="inline-flex items-center gap-1 text-[10px] font-semibold bg-white border border-slate-200 hover:bg-blue-50 hover:text-blue-600 text-slate-600 px-2 py-1 rounded-md shadow-2xs" title="Tempel gambar">
+                                            <i data-lucide="clipboard-paste" class="w-3 h-3"></i> Paste
+                                        </button>
+                                        <select id="statusPelunasan" onclick="event.stopPropagation()" class="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500">
+                                            <option value="Belum">Belum</option>
+                                            <option value="Lunas">Lunas</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <input type="file" accept="image/*" onchange="handleImageUpload(this, 'imgPelunasan')" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 cursor-pointer">
+                                <div id="preview_imgPelunasan" class="mt-2 hidden relative">
+                                    <img src="" alt="Preview Pelunasan" class="h-24 w-full object-cover rounded-lg border border-slate-200">
+                                    <button type="button" onclick="removeImage('imgPelunasan')" class="absolute top-1 right-1 bg-rose-600 text-white p-1 rounded-md text-xs shadow">Hapus</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Footer Actions -->
+                    <div class="pt-4 border-t border-slate-200 flex items-center justify-end gap-3 sticky bottom-0 bg-white">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                            Batal
+                        </button>
+                        <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-all active:scale-95 flex items-center gap-2">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span>Simpan Data</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PREVIEW GAMBAR (LIGHTBOX) -->
+    <div id="imageModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeImageModal()">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 id="imageModalTitle" class="text-sm font-bold text-slate-900 truncate pr-4">Preview Dokumen</h3>
+                <button type="button" onclick="closeImageModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-4 bg-slate-100 flex items-center justify-center max-h-[75vh] overflow-auto">
+                <img id="imageModalSrc" src="" alt="Preview Dokumen" class="max-w-full max-h-[68vh] rounded-xl shadow-sm object-contain">
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL LOGIN ADMIN / GANTI ROLE -->
+    <div id="roleModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeRoleModal()">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-blue-100 text-blue-600 rounded-xl">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Hak Akses Pengguna</h3>
+                        <p class="text-xs text-slate-500">Pilih mode tampilan atau akses CRUD</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeRoleModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="roleModalBody" class="p-5 space-y-4">
+                <!-- Konten modal diisi dinamis sesuai status role -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PENGATURAN URL GOOGLE APPS SCRIPT -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeSettingsModal()">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-emerald-100 text-emerald-700 rounded-xl">
+                        <i data-lucide="sheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Koneksi Kirim Data ke Google Sheet</h3>
+                        <p class="text-xs text-slate-500">Masukkan URL Web App hasil Deploy Code.gs</p>
+                    </div>
+                </div>
+                <button onclick="closeSettingsModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label for="gasUrlInput" class="block text-xs font-semibold text-slate-700 mb-1.5">URL Web App Google Apps Script (exec)</label>
+                    <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                        Saat Anda menyimpan/mengedit data, aplikasi akan otomatis mengirim data ke Google Sheets dan mengunggah gambar ke Google Drive Anda.
+                    </p>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Batal</button>
+                    <button type="button" onclick="saveGasUrl()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">Simpan URL</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // URL Google Sheets CSV yang diberikan
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRYo_rXd-UY7jUeEU4qktBFR9dUy97QsuxOcNmrNW6tBb5cUJn6DKx7LMYU1YnLRjqqzO9V_sMk9CBj/pub?gid=49458178&single=true&output=csv';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyBlyHbg60Ip1Dr3tZTgFW4tylA-QyfAeJ-PhcolwSBcEI2IyC9R7J7SZzJfW9LrzjQyA/exec';
+        const STORAGE_KEY = 'project_flow_data_v1';
+        const GAS_URL_KEY = 'project_flow_gas_url_v1';
+        const ROLE_STORAGE_KEY = 'project_flow_user_role_v1';
+        const ADMIN_PASS = 'gmb123';
+
+        // State Aplikasi
+        let projects = [];
+        let filteredProjects = [];
+        let currentPage = 1;
+        let pageSize = 10;
+        let viewMode = localStorage.getItem('project_flow_view_mode') || 'card';
+        let userRole = localStorage.getItem(ROLE_STORAGE_KEY) || 'sales'; // 'sales' | 'admin'
+
+        // Temporary object untuk menyimpan base64 gambar saat form dibuka
+        let currentImages = {
+            imgPermintaanRfq: '',
+            imgRfq: '',
+            imgPoKontraktor: '',
+            imgPr: '',
+            imgPoSupplier: '',
+            imgSalesOrder: '',
+            imgSuratJalan: '',
+            imgFaktur: '',
+            imgPelunasan: ''
+        };
+
+        // Menyimpan field dokumen mana yang sedang aktif dipilih untuk paste
+        let activePasteField = null;
+
+        // Inisialisasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            applyRoleUI();
+            updateViewModeButtons();
+            loadInitialData();
+        });
+
+        // Manajemen Hak Akses (Sales: Read-only, Admin: Full CRUD)
+        function isAdmin() {
+            return userRole === 'admin';
+        }
+
+        function applyRoleUI() {
+            const btnRole = document.getElementById('btnRoleSwitch');
+            const roleIcon = document.getElementById('roleIcon');
+            const roleLabel = document.getElementById('roleLabel');
+            const btnTambah = document.getElementById('btnTambahData');
+            const thAksi = document.getElementById('thAksi');
+
+            if (isAdmin()) {
+                btnRole.className = 'inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors';
+                roleIcon.setAttribute('data-lucide', 'shield-check');
+                roleIcon.className = 'w-4 h-4 text-emerald-600';
+                roleLabel.textContent = 'Admin (CRUD)';
+                if (btnTambah) btnTambah.classList.remove('hidden');
+                if (thAksi) thAksi.classList.remove('hidden');
+            } else {
+                btnRole.className = 'inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors';
+                roleIcon.setAttribute('data-lucide', 'eye');
+                roleIcon.className = 'w-4 h-4 text-slate-500';
+                roleLabel.textContent = 'Sales (View)';
+                if (btnTambah) btnTambah.classList.add('hidden');
+                if (thAksi) thAksi.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleRoleModal() {
+            const modal = document.getElementById('roleModal');
+            const body = document.getElementById('roleModalBody');
+
+            if (isAdmin()) {
+                body.innerHTML = `
+                    <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-1">
+                        <div class="font-bold flex items-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> Anda sedang dalam Mode Admin
+                        </div>
+                        <p>Akses penuh Tambah, Edit, dan Hapus data aktif.</p>
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-2">
+                        <button type="button" onclick="closeRoleModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Tutup</button>
+                        <button type="button" onclick="switchToSales()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl inline-flex items-center gap-1.5">
+                            <i data-lucide="log-out" class="w-4 h-4"></i> Keluar ke Mode Sales
+                        </button>
+                    </div>
+                `;
+            } else {
+                body.innerHTML = `
+                    <form onsubmit="loginAdmin(event)" class="space-y-4">
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                            Saat ini Anda berada di <b>Mode Sales</b> (hanya dapat melihat data). Masukkan password Admin untuk mengaktifkan fitur Tambah, Edit & Hapus.
+                        </div>
+                        <div>
+                            <label for="adminPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Password Admin</label>
+                            <input type="password" id="adminPasswordInput" required placeholder="Masukkan password admin..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="closeRoleModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Batal</button>
+                            <button type="submit" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl inline-flex items-center gap-1.5">
+                                <i data-lucide="unlock" class="w-4 h-4"></i> Masuk Admin
+                            </button>
+                        </div>
+                    </form>
+                `;
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+            const passInput = document.getElementById('adminPasswordInput');
+            if (passInput) setTimeout(() => passInput.focus(), 50);
+        }
+
+        function closeRoleModal() {
+            document.getElementById('roleModal').classList.add('hidden');
+        }
+
+        function loginAdmin(event) {
+            event.preventDefault();
+            const inputVal = document.getElementById('adminPasswordInput').value;
+            if (inputVal === ADMIN_PASS) {
+                userRole = 'admin';
+                localStorage.setItem(ROLE_STORAGE_KEY, 'admin');
+                applyRoleUI();
+                renderTable();
+                closeRoleModal();
+                showToast('Berhasil masuk sebagai Admin (Akses CRUD Aktif).', 'success');
+            } else {
+                showToast('Password Admin salah!', 'error');
+            }
+        }
+
+        function switchToSales() {
+            userRole = 'sales';
+            localStorage.setItem(ROLE_STORAGE_KEY, 'sales');
+            applyRoleUI();
+            renderTable();
+            closeRoleModal();
+            showToast('Beralih ke Mode Sales (Hanya Lihat).', 'info');
+        }
+
+        // Mengubah mode tampilan (Table View vs Card View)
+        function setViewMode(mode) {
+            viewMode = mode;
+            localStorage.setItem('project_flow_view_mode', mode);
+            updateViewModeButtons();
+            renderTable();
+        }
+
+        function updateViewModeButtons() {
+            const btnTable = document.getElementById('btnViewTable');
+            const btnCard = document.getElementById('btnViewCard');
+            const tableContainer = document.getElementById('tableViewContainer');
+            const cardContainer = document.getElementById('cardViewContainer');
+
+            if (!btnTable || !btnCard) return;
+
+            if (viewMode === 'card') {
+                btnCard.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-600 shadow-2xs transition-all';
+                btnTable.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+                tableContainer.classList.add('hidden');
+                cardContainer.classList.remove('hidden');
+            } else {
+                btnTable.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white text-blue-600 shadow-2xs transition-all';
+                btnCard.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+                tableContainer.classList.remove('hidden');
+                cardContainer.classList.add('hidden');
+            }
+        }
+
+        // Format angka menjadi Rupiah (Rp 116.000.000)
+        function formatRupiah(num) {
+            const val = Number(num) || 0;
+            return 'Rp ' + val.toLocaleString('id-ID');
+        }
+
+        // Format otomatis saat mengetik input Nilai Order Final
+        function formatRupiahInput(input) {
+            const rawDigits = input.value.replace(/\D/g, '');
+            if (!rawDigits) {
+                input.value = '';
+                return;
+            }
+            input.value = Number(rawDigits).toLocaleString('id-ID');
+        }
+
+        function parseRupiahToNumber(str) {
+            if (typeof str === 'number') return str;
+            if (!str) return 0;
+            const digits = String(str).replace(/\D/g, '');
+            return Number(digits) || 0;
+        }
+
+        // Menandai kotak dokumen yang aktif dipilih untuk paste screenshot
+        function setActivePasteField(fieldKey, zoneEl) {
+            activePasteField = fieldKey;
+            document.querySelectorAll('.paste-zone').forEach(el => {
+                el.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50/30');
+            });
+            if (zoneEl) {
+                zoneEl.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50/30');
+            }
+        }
+
+        // Load data awal dari LocalStorage lalu sinkronisasi otomatis dengan Google Sheet di latar belakang
+        function loadInitialData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    projects = JSON.parse(saved);
+                    if (Array.isArray(projects) && projects.length > 0) {
+                        applyFilterAndRender();
+                    }
+                } catch (e) {
+                    console.error('Gagal parsing localStorage:', e);
+                }
+            }
+            // Selalu ambil data terbaru dari Google Sheet agar lintas perangkat/browser tetap sinkron
+            syncFromSheetOrCSV(true);
+        }
+
+        // Sinkronisasi data langsung dari Google Apps Script (Real-time) dengan fallback CSV
+        async function syncFromSheetOrCSV(isSilent = false) {
+            const btnSync = document.getElementById('btnSync');
+            if (btnSync) {
+                btnSync.disabled = true;
+                btnSync.classList.add('opacity-60');
+            }
+
+            const gasUrl = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+            if (gasUrl) {
+                try {
+                    const res = await fetch(`${gasUrl}?action=read`);
+                    const json = await res.json();
+                    if (json.status === 'success' && Array.isArray(json.data)) {
+                        if (btnSync) {
+                            btnSync.disabled = false;
+                            btnSync.classList.remove('opacity-60');
+                        }
+                        if (json.data.length > 0) {
+                            projects = json.data;
+                            saveToLocalStorage();
+                        }
+                        applyFilterAndRender();
+                        if (!isSilent) {
+                            showToast(`Berhasil sinkronisasi ${json.data.length} data dari Google Sheet!`, 'success');
+                        }
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('Gagal fetch langsung dari GAS doGet, beralih ke CSV:', err);
+                }
+            }
+
+            // Fallback ke CSV jika GAS doGet belum di-update
+            Papa.parse(CSV_URL, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (btnSync) {
+                        btnSync.disabled = false;
+                        btnSync.classList.remove('opacity-60');
+                    }
+
+                    if (results.data && results.data.length > 0) {
+                        const csvProjects = results.data.map((row, idx) => {
+                            const getVal = (keys) => {
+                                for (let k of Object.keys(row)) {
+                                    const lower = k.toLowerCase().trim();
+                                    if (keys.some(target => lower.includes(target))) {
+                                        return (row[k] || '').trim();
+                                    }
+                                }
+                                return '';
+                            };
+
+                            const konsumen = getVal(['konsumen', 'kontraktor', 'customer', 'nama']);
+                            if (!konsumen) return null;
+
+                            const sheetId = getVal(['id project', 'id']);
+
+                            return {
+                                id: sheetId || ('csv_' + Date.now() + '_' + idx),
+                                konsumen: konsumen,
+                                tglOrder: formatDateForInput(getVal(['tgl', 'tanggal', 'order', 'date'])),
+                                picSales: getVal(['pic', 'sales']) || '-',
+                                imgPermintaanRfq: getVal(['permintaan rfq', 'permintaan']),
+                                imgRfq: getVal(['penawaran', 'rfq']),
+                                imgPoKontraktor: getVal(['po kontraktor']),
+                                imgPr: getVal(['purchase request', 'pr']),
+                                imgPoSupplier: getVal(['po suplier', 'po supplier']),
+                                statusPoSupplier: normalizeStatus(getVal(['status po', 'status order']), 'Order', 'Belum'),
+                                imgSalesOrder: getVal(['sales order', 'so']),
+                                statusSalesOrder: normalizeStatus(getVal(['status kirim', 'status so']), 'Terkirim', 'Belum'),
+                                imgSuratJalan: getVal(['surat jalan', 'sj']),
+                                imgFaktur: getVal(['faktur', 'invoice']),
+                                top: getVal(['term', 'top']) || '-',
+                                imgPelunasan: getVal(['transfer', 'pelunasan', 'bukti']),
+                                statusPelunasan: normalizeStatus(getVal(['status pelunasan', 'lunas']), 'Lunas', 'Belum'),
+                                nilaiOrder: parseRupiahToNumber(getVal(['nilai order', 'nilai'])),
+                                keterangan: getVal(['keterangan', 'ket']) || '',
+                                createdAt: Date.now() - idx
+                            };
+                        }).filter(Boolean);
+
+                        if (csvProjects.length > 0) {
+                            projects = csvProjects;
+                            saveToLocalStorage();
+                            applyFilterAndRender();
+                            if (!isSilent) showToast(`Berhasil sinkronisasi ${csvProjects.length} data dari CSV!`, 'success');
+                        } else {
+                            applyFilterAndRender();
+                        }
+                    } else {
+                        applyFilterAndRender();
+                    }
+                },
+                error: function(err) {
+                    if (btnSync) {
+                        btnSync.disabled = false;
+                        btnSync.classList.remove('opacity-60');
+                    }
+                    console.error('Error CSV:', err);
+                    applyFilterAndRender();
+                    if (!isSilent) showToast('Gagal mengambil data Sheet. Menggunakan data lokal.', 'error');
+                }
+            });
+        }
+
+        // Helper format tanggal ke YYYY-MM-DD
+        function formatDateForInput(dateStr) {
+            if (!dateStr) return new Date().toISOString().split('T')[0];
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+            const parts = dateStr.split(/[\/\-]/);
+            if (parts.length === 3) {
+                if (parts[2].length === 4) {
+                    return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                }
+            }
+            const parsed = new Date(dateStr);
+            if (!isNaN(parsed.getTime())) {
+                return parsed.toISOString().split('T')[0];
+            }
+            return new Date().toISOString().split('T')[0];
+        }
+
+        // Helper normalisasi status
+        function normalizeStatus(val, positiveVal, negativeVal) {
+            if (!val) return negativeVal;
+            const lower = val.toLowerCase();
+            if (lower.includes(positiveVal.toLowerCase()) || lower === 'ya' || lower === 'sudah') {
+                return positiveVal;
+            }
+            return negativeVal;
+        }
+
+        // Simpan array projects ke localStorage
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+            } catch (e) {
+                console.error('Storage penuh:', e);
+                showToast('Memori browser penuh! Hapus beberapa data/foto lama.', 'error');
+            }
+        }
+        // Update Dashboard Score Cards (mengikuti hasil filter / pencarian aktif)
+        function updateScoreCards() {
+            const sourceData = filteredProjects;
+            const total = sourceData.length;
+            const totalNilai = sourceData.reduce((sum, p) => sum + (Number(p.nilaiOrder) || 0), 0);
+            const totalNilaiLunas = sourceData
+                .filter(p => p.statusPelunasan === 'Lunas')
+                .reduce((sum, p) => sum + (Number(p.nilaiOrder) || 0), 0);
+
+            const poOrder = sourceData.filter(p => p.statusPoSupplier === 'Order').length;
+            const poBelum = total - poOrder;
+
+            const soKirim = sourceData.filter(p => p.statusSalesOrder === 'Terkirim').length;
+            const soBelum = total - soKirim;
+
+            const lunas = sourceData.filter(p => p.statusPelunasan === 'Lunas').length;
+            const lunasBelum = total - lunas;
+
+            document.getElementById('scoreTotal').textContent = total;
+            document.getElementById('scoreNilaiOrder').textContent = formatRupiah(totalNilai);
+            document.getElementById('scoreNilaiLunas').textContent = `Lunas: ${formatRupiah(totalNilaiLunas)}`;
+
+            document.getElementById('scoreOrder').textContent = poOrder;
+            document.getElementById('scoreOrderSub').textContent = `${poBelum} Blm`;
+
+            document.getElementById('scoreKirim').textContent = soKirim;
+            document.getElementById('scoreKirimSub').textContent = `${soBelum} Blm`;
+
+            document.getElementById('scoreLunas').textContent = lunas;
+            document.getElementById('scoreLunasSub').textContent = `${lunasBelum} Blm`;
+        }
+
+        // Filter & Render Tabel
+        function applyFilterAndRender() {
+            const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+            const fPo = document.getElementById('filterPoSupplier')?.value || 'ALL';
+            const fSo = document.getElementById('filterSalesOrder')?.value || 'ALL';
+            const fLunas = document.getElementById('filterPelunasan')?.value || 'ALL';
+
+            const btnReset = document.getElementById('btnResetFilter');
+            if (btnReset) {
+                if (query || fPo !== 'ALL' || fSo !== 'ALL' || fLunas !== 'ALL') {
+                    btnReset.classList.remove('hidden');
+                } else {
+                    btnReset.classList.add('hidden');
+                }
+            }
+
+            filteredProjects = projects.filter(p => {
+                const matchText = (p.konsumen || '').toLowerCase().includes(query) ||
+                                  (p.picSales || '').toLowerCase().includes(query) ||
+                                  (p.keterangan || '').toLowerCase().includes(query) ||
+                                  (p.top || '').toLowerCase().includes(query);
+
+                const matchPo = fPo === 'ALL' || (p.statusPoSupplier || 'Belum') === fPo;
+                const matchSo = fSo === 'ALL' || (p.statusSalesOrder || 'Belum') === fSo;
+                const matchLunas = fLunas === 'ALL' || (p.statusPelunasan || 'Belum') === fLunas;
+
+                return matchText && matchPo && matchSo && matchLunas;
+            });
+
+            updateScoreCards();
+            renderTable();
+        }
+
+        function handleSearch() {
+            currentPage = 1;
+            applyFilterAndRender();
+        }
+
+        function resetFilters() {
+            if (document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
+            if (document.getElementById('filterPoSupplier')) document.getElementById('filterPoSupplier').value = 'ALL';
+            if (document.getElementById('filterSalesOrder')) document.getElementById('filterSalesOrder').value = 'ALL';
+            if (document.getElementById('filterPelunasan')) document.getElementById('filterPelunasan').value = 'ALL';
+            currentPage = 1;
+            applyFilterAndRender();
+        }
+
+        function changePageSize() {
+            pageSize = parseInt(document.getElementById('pageSizeSelect').value, 10) || 10;
+            currentPage = 1;
+            renderTable();
+        }
+
+        // Hitung Jatuh Tempo: Tanggal Order + TOP (jumlah hari)
+        // Contoh: Tgl Order 2026-12-01 + TOP 30 hari => 2026-12-31 (atau jika 32 hari => 2/1/2027)
+        function calculateDueDateInfo(tglOrder, topStr, statusPelunasan) {
+            if (!tglOrder) {
+                return { text: '-', isOverdue: false, isNear: false, daysLeft: null };
+            }
+            const cleanTop = String(topStr || '').trim().toLowerCase();
+            if (!cleanTop || cleanTop === '-') {
+                return { text: '-', isOverdue: false, isNear: false, daysLeft: null };
+            }
+
+            let daysToAdd = 0;
+            if (cleanTop.includes('cod') || cleanTop.includes('cash') || cleanTop.includes('tunai')) {
+                daysToAdd = 0;
+            } else {
+                const match = cleanTop.match(/(\d+)/);
+                if (!match) {
+                    return { text: '-', isOverdue: false, isNear: false, daysLeft: null };
+                }
+                daysToAdd = parseInt(match[1], 10);
+            }
+
+            const parts = tglOrder.split('-');
+            if (parts.length !== 3) {
+                return { text: '-', isOverdue: false, isNear: false, daysLeft: null };
+            }
+
+            const dueDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            if (isNaN(dueDate.getTime())) {
+                return { text: '-', isOverdue: false, isNear: false, daysLeft: null };
+            }
+
+            dueDate.setDate(dueDate.getDate() + daysToAdd);
+
+            const dd = dueDate.getDate();
+            const mm = dueDate.getMonth() + 1;
+            const yyyy = dueDate.getFullYear();
+            const formatted = `${dd}/${mm}/${yyyy}`;
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const diffDays = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));
+
+            const isPaid = statusPelunasan === 'Lunas';
+            const isOverdue = !isPaid && diffDays < 0;
+            const isNear = !isPaid && diffDays >= 0 && diffDays <= 3;
+
+            return {
+                text: formatted,
+                isOverdue,
+                isNear,
+                daysLeft: diffDays
+            };
+        }
+
+        // Render baris tabel, card view, dan pagination
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const cardGrid = document.getElementById('cardGrid');
+            const emptyState = document.getElementById('emptyState');
+            const paginationInfo = document.getElementById('paginationInfo');
+            const paginationControls = document.getElementById('paginationControls');
+
+            tbody.innerHTML = '';
+            if (cardGrid) cardGrid.innerHTML = '';
+
+            if (filteredProjects.length === 0) {
+                emptyState.classList.remove('hidden');
+                paginationInfo.textContent = 'Menampilkan 0 - 0 dari 0 data';
+                paginationControls.innerHTML = '';
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            updateViewModeButtons();
+
+            const totalItems = filteredProjects.length;
+            const totalPages = Math.ceil(totalItems / pageSize);
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, totalItems);
+            const pageData = filteredProjects.slice(startIdx, endIdx);
+
+            pageData.forEach(item => {
+                // Helper tombol preview gambar
+                const docBadge = (label, imgData) => {
+                    if (imgData && (imgData.startsWith('data:image') || imgData.startsWith('http'))) {
+                        return `<button type="button" onclick="openImageModal('${escapeHtml(label)} - ${escapeHtml(item.konsumen)}', '${imgData}')" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-md border border-blue-200/60 transition-colors">
+                            <i data-lucide="image" class="w-3 h-3"></i> ${label}
+                        </button>`;
+                    }
+                    return `<span class="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-slate-400 bg-slate-100/70 rounded-md">
+                        ${label} (-)
+                    </span>`;
+                };
+
+                const poBadge = item.statusPoSupplier === 'Order'
+                    ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Order</span>`
+                    : `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200">Belum</span>`;
+
+                const soBadge = item.statusSalesOrder === 'Terkirim'
+                    ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Terkirim</span>`
+                    : `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">Belum</span>`;
+
+                const lunasBadge = item.statusPelunasan === 'Lunas'
+                    ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Lunas</span>`
+                    : `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-50 text-rose-700 border border-rose-200">Belum</span>`;
+
+                const nilaiFormatted = formatRupiah(item.nilaiOrder);
+                const ketText = item.keterangan && item.keterangan !== '-' ? escapeHtml(item.keterangan) : '';
+                const dueInfo = calculateDueDateInfo(item.tglOrder, item.top, item.statusPelunasan);
+
+                let dueBadgeHtml = `<span class="text-xs text-slate-400">-</span>`;
+                if (dueInfo.text !== '-') {
+                    if (item.statusPelunasan === 'Lunas') {
+                        dueBadgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <i data-lucide="calendar-check" class="w-3 h-3"></i> ${dueInfo.text}
+                        </span>`;
+                    } else if (dueInfo.isOverdue) {
+                        dueBadgeHtml = `<div class="flex flex-col items-start gap-0.5">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                                <i data-lucide="alert-circle" class="w-3 h-3"></i> ${dueInfo.text}
+                            </span>
+                            <span class="text-[10px] font-semibold text-rose-600">Lewat ${Math.abs(dueInfo.daysLeft)} hari</span>
+                        </div>`;
+                    } else if (dueInfo.isNear) {
+                        dueBadgeHtml = `<div class="flex flex-col items-start gap-0.5">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                                <i data-lucide="clock" class="w-3 h-3"></i> ${dueInfo.text}
+                            </span>
+                            <span class="text-[10px] font-medium text-amber-600">${dueInfo.daysLeft === 0 ? 'Hari ini' : `H-${dueInfo.daysLeft}`}</span>
+                        </div>`;
+                    } else {
+                        dueBadgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                            <i data-lucide="calendar-clock" class="w-3 h-3 text-slate-500"></i> ${dueInfo.text}
+                        </span>`;
+                    }
+                }
+
+                // 1. Render Baris Table View
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 min-w-[200px]">
+                        <div class="font-semibold text-slate-900">${escapeHtml(item.konsumen)}</div>
+                        ${ketText ? `<div class="text-xs text-slate-500 mt-0.5 flex items-center gap-1"><i data-lucide="tag" class="w-3 h-3 text-slate-400 shrink-0"></i><span>${ketText}</span></div>` : ''}
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="text-xs font-medium text-slate-800">${escapeHtml(item.tglOrder || '-')}</div>
+                        <div class="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                            <i data-lucide="user" class="w-3 h-3"></i> ${escapeHtml(item.picSales || '-')}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="text-xs sm:text-sm font-bold text-teal-700 bg-teal-50/80 px-2.5 py-1 rounded-lg border border-teal-200/70">
+                            ${nilaiFormatted}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="flex flex-wrap gap-1 min-w-[200px]">
+                            ${docBadge('Permintaan RFQ', item.imgPermintaanRfq)}
+                            ${docBadge('Penawaran RFQ', item.imgRfq)}
+                            ${docBadge('PO Kontr.', item.imgPoKontraktor)}
+                            ${docBadge('PR', item.imgPr)}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="flex flex-col items-start gap-1.5">
+                            ${poBadge}
+                            ${docBadge('Dokumen PO', item.imgPoSupplier)}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="flex flex-col items-start gap-1.5">
+                            ${soBadge}
+                            <div class="flex flex-wrap gap-1">
+                                ${docBadge('SO', item.imgSalesOrder)}
+                                ${docBadge('SJ', item.imgSuratJalan)}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="flex flex-col items-start gap-1.5">
+                            <span class="text-xs font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded">TOP: ${escapeHtml(item.top || '-')}</span>
+                            ${docBadge('Faktur', item.imgFaktur)}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        ${dueBadgeHtml}
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="flex flex-col items-start gap-1.5">
+                            ${lunasBadge}
+                            ${docBadge('Bukti Tf', item.imgPelunasan)}
+                        </div>
+                    </td>
+                    ${isAdmin() ? `
+                    <td class="py-3.5 px-4 text-center whitespace-nowrap sticky right-0 bg-white shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.03)]">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button type="button" onclick="editProject('${item.id}')" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit Data">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="deleteProject('${item.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Hapus Data">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>` : ''}
+                `;
+                tbody.appendChild(tr);
+
+                // 2. Render Kartu Card View
+                if (cardGrid) {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between space-y-3.5';
+                    card.innerHTML = `
+                        <div class="space-y-2.5">
+                            <!-- Card Header -->
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <h4 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">${escapeHtml(item.konsumen)}</h4>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
+                                        <span class="inline-flex items-center gap-1"><i data-lucide="calendar" class="w-3 h-3"></i> ${escapeHtml(item.tglOrder || '-')}</span>
+                                        <span>•</span>
+                                        <span class="inline-flex items-center gap-1"><i data-lucide="user" class="w-3 h-3"></i> ${escapeHtml(item.picSales || '-')}</span>
+                                    </div>
+                                </div>
+                                ${isAdmin() ? `
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button type="button" onclick="editProject('${item.id}')" class="p-1.5 text-blue-600 bg-blue-50/70 hover:bg-blue-100 rounded-lg transition-colors" title="Edit Data">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <button type="button" onclick="deleteProject('${item.id}')" class="p-1.5 text-rose-600 bg-rose-50/70 hover:bg-rose-100 rounded-lg transition-colors" title="Hapus Data">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>` : ''}
+                            </div>
+
+                            <!-- Status Flow Badges -->
+                            <div class="grid grid-cols-3 gap-1.5 text-center">
+                                <div class="bg-slate-50/80 p-1.5 rounded-lg border border-slate-100">
+                                    <div class="text-[10px] text-slate-400 mb-0.5">PO Supplier</div>
+                                    ${poBadge}
+                                </div>
+                                <div class="bg-slate-50/80 p-1.5 rounded-lg border border-slate-100">
+                                    <div class="text-[10px] text-slate-400 mb-0.5">Sales Order</div>
+                                    ${soBadge}
+                                </div>
+                                <div class="bg-slate-50/80 p-1.5 rounded-lg border border-slate-100">
+                                    <div class="text-[10px] text-slate-400 mb-0.5">Pelunasan</div>
+                                    ${lunasBadge}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Dokumen Preview Chips -->
+                        <div class="pt-2.5 border-t border-slate-100">
+                            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+                                <span>Dokumen Terlampir</span>
+                                <span class="font-medium text-slate-600">TOP: ${escapeHtml(item.top || '-')}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1">
+                                ${docBadge('Permintaan RFQ', item.imgPermintaanRfq)}
+                                ${docBadge('Penawaran RFQ', item.imgRfq)}
+                                ${docBadge('PO Kontr.', item.imgPoKontraktor)}
+                                ${docBadge('PR', item.imgPr)}
+                                ${docBadge('PO Supp.', item.imgPoSupplier)}
+                                ${docBadge('SO', item.imgSalesOrder)}
+                                ${docBadge('SJ', item.imgSuratJalan)}
+                                ${docBadge('Faktur', item.imgFaktur)}
+                                ${docBadge('Bukti Tf', item.imgPelunasan)}
+                            </div>
+                        </div>
+                    `;
+                    cardGrid.appendChild(card);
+                }
+            });
+
+            paginationInfo.textContent = `Menampilkan ${startIdx + 1} - ${endIdx} dari ${totalItems} data`;
+
+            // Render tombol pagination
+            let controlsHtml = `
+                <button type="button" onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none">
+                    Prev
+                </button>
+            `;
+
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+                    const activeClass = i === currentPage
+                        ? 'bg-blue-600 text-white border-blue-600 font-semibold'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+                    controlsHtml += `<button type="button" onclick="goToPage(${i})" class="px-3 py-1.5 rounded-lg border ${activeClass}">${i}</button>`;
+                } else if (i === currentPage - 2 || i === currentPage + 2) {
+                    controlsHtml += `<span class="px-1 text-slate-400">...</span>`;
+                }
+            }
+
+            controlsHtml += `
+                <button type="button" onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none">
+                    Next
+                </button>
+            `;
+            paginationControls.innerHTML = controlsHtml;
+
+            lucide.createIcons();
+        }
+
+        function goToPage(page) {
+            const totalPages = Math.ceil(filteredProjects.length / pageSize);
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            renderTable();
+        }
+
+        // Buka Modal Form (Tambah / Edit)
+        function openModal(editItem = null) {
+            if (!isAdmin()) {
+                showToast('Mode Sales hanya dapat melihat data. Masuk sebagai Admin untuk menambah/edit.', 'error');
+                toggleRoleModal();
+                return;
+            }
+            const modal = document.getElementById('formModal');
+            const form = document.getElementById('projectForm');
+            const modalTitle = document.getElementById('modalTitle');
+
+            form.reset();
+            activePasteField = null;
+            document.querySelectorAll('.paste-zone').forEach(el => {
+                el.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50/30');
+            });
+
+            // Reset gambar sementara
+            Object.keys(currentImages).forEach(key => {
+                currentImages[key] = '';
+                updateImagePreview(key, '');
+            });
+
+            if (editItem) {
+                modalTitle.textContent = 'Edit Data Project';
+                document.getElementById('editId').value = editItem.id;
+                document.getElementById('konsumen').value = editItem.konsumen || '';
+                document.getElementById('tglOrder').value = editItem.tglOrder || '';
+                document.getElementById('picSales').value = editItem.picSales || '';
+                document.getElementById('nilaiOrder').value = editItem.nilaiOrder ? Number(editItem.nilaiOrder).toLocaleString('id-ID') : '';
+                document.getElementById('keterangan').value = editItem.keterangan || '';
+                document.getElementById('statusPoSupplier').value = editItem.statusPoSupplier || 'Belum';
+                document.getElementById('statusSalesOrder').value = editItem.statusSalesOrder || 'Belum';
+                document.getElementById('top').value = editItem.top || '';
+                document.getElementById('statusPelunasan').value = editItem.statusPelunasan || 'Belum';
+
+                Object.keys(currentImages).forEach(key => {
+                    if (editItem[key]) {
+                        currentImages[key] = editItem[key];
+                        updateImagePreview(key, editItem[key]);
+                    }
+                });
+            } else {
+                modalTitle.textContent = 'Tambah Data Project';
+                document.getElementById('editId').value = '';
+                document.getElementById('tglOrder').value = new Date().toISOString().split('T')[0];
+                document.getElementById('nilaiOrder').value = '';
+                document.getElementById('keterangan').value = '';
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('formModal').classList.add('hidden');
+            activePasteField = null;
+        }
+
+        // Edit Project
+        function editProject(id) {
+            if (!isAdmin()) {
+                showToast('Akses ditolak! Hanya Admin yang dapat mengedit data.', 'error');
+                return;
+            }
+            const item = projects.find(p => p.id === id);
+            if (item) {
+                openModal(item);
+            }
+        }
+
+        // Hapus Project (Tanpa confirm/alert bawaan browser)
+        let pendingDeleteId = null;
+        function deleteProject(id) {
+            if (!isAdmin()) {
+                showToast('Akses ditolak! Hanya Admin yang dapat menghapus data.', 'error');
+                return;
+            }
+            if (pendingDeleteId === id) {
+                projects = projects.filter(p => p.id !== id);
+                saveToLocalStorage();
+                applyFilterAndRender();
+                pendingDeleteId = null;
+                showToast('Data project berhasil dihapus.', 'success');
+                sendToGoogleSheet('delete', { id: id });
+            } else {
+                pendingDeleteId = id;
+                showToast('Klik tombol hapus sekali lagi untuk mengonfirmasi penghapusan.', 'info');
+                setTimeout(() => {
+                    if (pendingDeleteId === id) pendingDeleteId = null;
+                }, 4000);
+            }
+        }
+
+        // Simpan Data Form (Data baru otomatis di posisi paling atas / unshift)
+        function saveProject(event) {
+            event.preventDefault();
+            if (!isAdmin()) {
+                showToast('Akses ditolak! Hanya Admin yang dapat menyimpan perubahan.', 'error');
+                return;
+            }
+
+            const editId = document.getElementById('editId').value;
+            const projectData = {
+                id: editId || 'proj_' + Date.now(),
+                konsumen: document.getElementById('konsumen').value.trim(),
+                tglOrder: document.getElementById('tglOrder').value,
+                picSales: document.getElementById('picSales').value.trim(),
+                nilaiOrder: parseRupiahToNumber(document.getElementById('nilaiOrder').value),
+                keterangan: document.getElementById('keterangan').value.trim(),
+                imgPermintaanRfq: currentImages.imgPermintaanRfq,
+                imgRfq: currentImages.imgRfq,
+                imgPoKontraktor: currentImages.imgPoKontraktor,
+                imgPr: currentImages.imgPr,
+                imgPoSupplier: currentImages.imgPoSupplier,
+                statusPoSupplier: document.getElementById('statusPoSupplier').value,
+                imgSalesOrder: currentImages.imgSalesOrder,
+                statusSalesOrder: document.getElementById('statusSalesOrder').value,
+                imgSuratJalan: currentImages.imgSuratJalan,
+                imgFaktur: currentImages.imgFaktur,
+                top: document.getElementById('top').value.trim(),
+                imgPelunasan: currentImages.imgPelunasan,
+                statusPelunasan: document.getElementById('statusPelunasan').value,
+                updatedAt: Date.now()
+            };
+
+            if (editId) {
+                const index = projects.findIndex(p => p.id === editId);
+                if (index !== -1) {
+                    projects[index] = { ...projects[index], ...projectData };
+                }
+                showToast('Perubahan disimpan secara lokal!', 'success');
+            } else {
+                // Data terakhir yang diupload ditaruh paling atas
+                projects.unshift(projectData);
+                currentPage = 1;
+                showToast('Data baru disimpan secara lokal!', 'success');
+            }
+
+            saveToLocalStorage();
+            applyFilterAndRender();
+            closeModal();
+
+            // Kirim otomatis ke Google Sheets jika URL Web App sudah diatur
+            sendToGoogleSheet('upsert', projectData);
+        }
+
+        // Pengaturan URL Google Apps Script Web App
+        function openSettingsModal() {
+            document.getElementById('gasUrlInput').value = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+            document.getElementById('settingsModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function saveGasUrl() {
+            const url = document.getElementById('gasUrlInput').value.trim();
+            localStorage.setItem(GAS_URL_KEY, url || DEFAULT_GAS_URL);
+            closeSettingsModal();
+            showToast(url ? 'URL Web App Google Sheet tersimpan!' : 'URL Web App dikembalikan ke default.', 'success');
+        }
+
+        // Kirim data ke Google Sheets via Google Apps Script Web App
+        async function sendToGoogleSheet(action, payloadData) {
+            const gasUrl = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+            if (!gasUrl) return;
+
+            try {
+                showToast('Mengirim data ke Google Sheets...', 'info');
+                const response = await fetch(gasUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify({
+                        action: action,
+                        id: payloadData.id,
+                        data: payloadData
+                    })
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    // Perbarui link gambar di localStorage dengan link Google Drive agar memori browser makin hemat
+                    if (action === 'upsert' && result.urls) {
+                        const idx = projects.findIndex(p => p.id === payloadData.id);
+                        if (idx !== -1) {
+                            projects[idx] = { ...projects[idx], ...result.urls };
+                            saveToLocalStorage();
+                            applyFilterAndRender();
+                        }
+                    }
+                    showToast('Tersinkronisasi ke Google Sheets!', 'success');
+                } else {
+                    showToast('Gagal simpan ke Sheet: ' + (result.message || 'Error'), 'error');
+                }
+            } catch (err) {
+                console.error('GAS Sync Error:', err);
+                showToast('Data tersimpan di HP/PC, namun gagal kirim ke Google Sheet.', 'error');
+            }
+        }
+
+        // Update UI Preview Gambar di Form
+        function updateImagePreview(fieldKey, base64Src) {
+            const container = document.getElementById(`preview_${fieldKey}`);
+            if (!container) return;
+            const img = container.querySelector('img');
+
+            if (base64Src) {
+                img.src = base64Src;
+                container.classList.remove('hidden');
+            } else {
+                img.src = '';
+                container.classList.add('hidden');
+            }
+        }
+
+        // Hapus gambar dari field tertentu
+        function removeImage(fieldKey) {
+            currentImages[fieldKey] = '';
+            updateImagePreview(fieldKey, '');
+        }
+
+        // Modal Lightbox Preview Gambar
+        function openImageModal(title, src) {
+            document.getElementById('imageModalTitle').textContent = title;
+            document.getElementById('imageModalSrc').src = src;
+            document.getElementById('imageModal').classList.remove('hidden');
+        }
+
+        function closeImageModal() {
+            document.getElementById('imageModal').classList.add('hidden');
+            document.getElementById('imageModalSrc').src = '';
+        }
+
+        // Export ke file CSV
+        function exportToCSV() {
+            if (projects.length === 0) {
+                showToast('Tidak ada data untuk di-export.', 'info');
+                return;
+            }
+            const exportData = projects.map(p => ({
+                'Nama Konsumen/Kontraktor': p.konsumen,
+                'Tgl Order': p.tglOrder,
+                'PIC Sales': p.picSales,
+                'Nilai Order Final': Number(p.nilaiOrder) || 0,
+                'Keterangan': p.keterangan || '',
+                'Permintaan RFQ': p.imgPermintaanRfq ? 'Ada Gambar' : 'Kosong',
+                'Penawaran (RFQ)': p.imgRfq ? 'Ada Gambar' : 'Kosong',
+                'PO Kontraktor': p.imgPoKontraktor ? 'Ada Gambar' : 'Kosong',
+                'Purchase Request': p.imgPr ? 'Ada Gambar' : 'Kosong',
+                'PO Supplier': p.imgPoSupplier ? 'Ada Gambar' : 'Kosong',
+                'Status PO Supplier': p.statusPoSupplier,
+                'Sales Order': p.imgSalesOrder ? 'Ada Gambar' : 'Kosong',
+                'Status Sales Order': p.statusSalesOrder,
+                'Surat Jalan': p.imgSuratJalan ? 'Ada Gambar' : 'Kosong',
+                'Faktur Penagihan': p.imgFaktur ? 'Ada Gambar' : 'Kosong',
+                'Term Of Payment': p.top,
+                'Transfer Pelunasan': p.imgPelunasan ? 'Ada Gambar' : 'Kosong',
+                'Status Pelunasan': p.statusPelunasan
+            }));
+
+            const csv = Papa.unparse(exportData);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Flow_Data_Project_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File CSV berhasil diunduh!', 'success');
+        }
+
+        // Toast Notification
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMessage.textContent = message;
+            toast.className = 'fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium transition-all';
+
+            if (type === 'success') {
+                toast.classList.add('bg-emerald-600');
+                toastIcon.setAttribute('data-lucide', 'check-circle');
+            } else if (type === 'error') {
+                toast.classList.add('bg-rose-600');
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+            } else {
+                toast.classList.add('bg-slate-800');
+                toastIcon.setAttribute('data-lucide', 'info');
+            }
+
+            lucide.createIcons();
+            toast.classList.remove('hidden');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3500);
+        }
+
+        // Helper Escape HTML untuk mencegah XSS
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Kompresi Gambar ke Base64 (Hemat Memori LocalStorage) - Reusable untuk File Upload & Paste
+        function processImageFile(file, fieldKey, isFromPaste = false) {
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    // Resize gambar maksimal lebar/tinggi 800px & kompresi JPEG kualitas 0.65
+                    const canvas = document.createElement('canvas');
+                    const MAX_SIZE = 800;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height) {
+                        if (width > MAX_SIZE) {
+                            height *= MAX_SIZE / width;
+                            width = MAX_SIZE;
+                        }
+                    } else {
+                        if (height > MAX_SIZE) {
+                            width *= MAX_SIZE / height;
+                            height = MAX_SIZE;
+                        }
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    // Hasil Base64 hemat memori (~40KB - 90KB per foto)
+                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.65);
+                    currentImages[fieldKey] = compressedBase64;
+                    updateImagePreview(fieldKey, compressedBase64);
+
+                    if (isFromPaste) {
+                        showToast('Screenshot berhasil ditempel & dikompresi!', 'success');
+                    }
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Handler Upload dari Input File
+        function handleImageUpload(input, fieldKey) {
+            const file = input.files[0];
+            processImageFile(file, fieldKey, false);
+        }
+
+        // Handler Paste via Keyboard (Ctrl+V / Cmd+V)
+        function handlePaste(event, fieldKey) {
+            const clipboardData = event.clipboardData || window.clipboardData;
+            if (!clipboardData || !clipboardData.items) return;
+
+            const items = clipboardData.items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    event.preventDefault(); // Mencegah perilaku default paste
+                    const blob = items[i].getAsFile();
+                    processImageFile(blob, fieldKey, true);
+                    return;
+                }
+            }
+        }
+
+        // Handler Tombol "Paste" (Menggunakan Clipboard API untuk klik langsung di HP/Desktop)
+        async function pasteFromClipboardBtn(fieldKey, event) {
+            if (event) event.stopPropagation();
+            const zoneEl = document.getElementById(`preview_${fieldKey}`)?.parentElement;
+            setActivePasteField(fieldKey, zoneEl);
+
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.read) {
+                    showToast('Klik kotak dokumen lalu tekan Ctrl+V (atau Tempel) untuk paste gambar.', 'info');
+                    return;
+                }
+                const clipboardItems = await navigator.clipboard.read();
+                let imageFound = false;
+
+                for (const item of clipboardItems) {
+                    const imageType = item.types.find(type => type.startsWith('image/'));
+                    if (imageType) {
+                        const blob = await item.getType(imageType);
+                        processImageFile(blob, fieldKey, true);
+                        imageFound = true;
+                        break;
+                    }
+                }
+
+                if (!imageFound) {
+                    showToast('Tidak ada gambar di clipboard. Silakan screenshot/copy gambar dulu.', 'error');
+                }
+            } catch (err) {
+                console.warn('Clipboard read permission:', err);
+                showToast('Klik kotak dokumen lalu tekan Ctrl+V untuk menempel gambar.', 'info');
+            }
+        }
+    </script>
+</body>
+</html>
