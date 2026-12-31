@@ -111,7 +111,7 @@
       }
     }
 
-    /* Draggable Quick Preview Modal (persis skrip awal) */
+    /* Draggable Quick Preview Modal */
     #imagePreviewModal {
       position: fixed;
       inset: 0;
@@ -243,6 +243,15 @@
           <ul class="dropdown-menu p-2" aria-labelledby="columnToggleDropdown" id="columnCheckboxes"></ul>
         </div>
 
+        <!-- Modul Filter Qty Stock -->
+        <div class="filter-item me-2 mb-1" style="min-width: 150px;">
+          <select class="form-select form-select-sm search-select" id="filterQtyStockSelect" multiple="multiple" data-placeholder="Qty Stock (All)">
+            <option value="gt0">Stok &gt; 0</option>
+            <option value="eq0">Stok = 0</option>
+            <option value="lt0">Stok &lt; 0</option>
+          </select>
+        </div>
+
         <div class="filter-item me-2 mb-1" style="min-width: 150px;"><select class="form-select form-select-sm search-select" id="filterGroup1Select" multiple="multiple" data-placeholder="Group 1 (All)"></select></div>
         <div class="filter-item me-2 mb-1" style="min-width: 150px;"><select class="form-select form-select-sm search-select" id="filterGroup2Select" multiple="multiple" data-placeholder="Group 2 (All)"></select></div>
         <div class="filter-item me-2 mb-1" style="min-width: 150px;"><select class="form-select form-select-sm search-select" id="filterGroup3Select" multiple="multiple" data-placeholder="Group 3 (All)"></select></div>
@@ -328,7 +337,7 @@
     <i class="fas fa-check-circle text-success me-1"></i> <span id="copyToastText">Tersalin!</span>
   </div>
 
-  <!-- Modal Quick Preview Gambar (Draggable + Nilai Harga Beli, Harga Jual, Margin, GM) -->
+  <!-- Modal Quick Preview Gambar -->
   <div id="imagePreviewModal" role="dialog" aria-modal="true" aria-labelledby="previewItemTitle">
     <div class="preview-backdrop" onclick="closeImagePreview()"></div>
     <div id="draggablePreviewCard">
@@ -484,10 +493,12 @@
     let previewDragOffsetX = 0;
     let previewDragOffsetY = 0;
 
+    // State Filter Aktif (termasuk Qty Stock)
     let activeFilters = {
       'GROUP_NAME1': [], 'GROUP_NAME2': [], 'GROUP_NAME3': [], 'GROUP_NAME4': [],
       'ON_CONSIGNMENT': [], 'ITEM_TYPE': [], 'VENDOR_NAME': []
     };
+    let activeQtyFilters = [];
 
     const FILTER_COLUMNS = [
       { name: 'GROUP_NAME1', selectId: 'filterGroup1Select', buttonPrefix: 'Group 1' },
@@ -854,6 +865,31 @@
       return Array.from(unique).sort();
     }
 
+    function initQtyStockFilter() {
+      const qtySelect = document.getElementById('filterQtyStockSelect');
+      if (!qtySelect) return;
+
+      if ($(qtySelect).data('select2')) $(qtySelect).select2('destroy');
+
+      $(qtySelect).select2({
+        placeholder: $(qtySelect).data('placeholder') || 'Qty Stock (All)',
+        allowClear: true,
+        width: '100%',
+        theme: 'bootstrap-5',
+        dropdownAutoWidth: true,
+        minimumResultsForSearch: Infinity
+      });
+
+      if (!$(qtySelect).data('has-listener')) {
+        $(qtySelect).on('change', function() {
+          const selectedValues = $(this).val() || [];
+          activeQtyFilters = selectedValues.filter(val => val !== '');
+          performCombinedFilter();
+        });
+        $(qtySelect).data('has-listener', true);
+      }
+    }
+
     function populateSelect2(filterCol) {
       const selectElement = document.getElementById(filterCol.selectId);
       if (!selectElement) return;
@@ -888,12 +924,14 @@
     }
 
     function populateFilters() {
+      initQtyStockFilter();
       FILTER_COLUMNS.forEach(filterCol => populateSelect2(filterCol));
     }
 
     function performCombinedFilter() {
       currentPage = 1;
       let tempFiltered = originalData.filter(item => {
+        // 1. Cek Filter Kategori & Vendor
         for (const colName in activeFilters) {
           const filterValues = activeFilters[colName];
           if (filterValues.length > 0) {
@@ -901,6 +939,19 @@
             if (!filterValues.includes(itemValue)) return false;
           }
         }
+
+        // 2. Cek Filter Kondisi Qty Stock (Stok > 0, Stok = 0, Stok < 0)
+        if (activeQtyFilters.length > 0) {
+          const qty = parseValueForSum(item['Qty Stock']);
+          const matchQty = activeQtyFilters.some(cond => {
+            if (cond === 'gt0') return qty > 0;
+            if (cond === 'eq0') return qty === 0;
+            if (cond === 'lt0') return qty < 0;
+            return false;
+          });
+          if (!matchQty) return false;
+        }
+
         return true;
       });
 
@@ -929,6 +980,9 @@
 
     function resetData() {
       document.getElementById('searchInput').value = '';
+      activeQtyFilters = [];
+      $('#filterQtyStockSelect').val(null).trigger('change');
+
       FILTER_COLUMNS.forEach(filterCol => {
         activeFilters[filterCol.name] = [];
         $(`#${filterCol.selectId}`).val(null).trigger('change');
@@ -1595,7 +1649,7 @@
         'GROUP_NO4': document.getElementById('editGROUPNO4').value,
         'GROUP_NAME4': document.getElementById('editGROUPNAME4').value,
         'MINIMAL_QTY': parseValueForSum(document.getElementById('editMINIMALQTY').value),
-        'MAXIMAL_QTY': parseValueForSum(document.getElementById('editMAXIMAL_QTY').value),
+        'MAXIMAL_QTY': parseValueForSum(document.getElementById('editMAXIMALQTY').value),
         'ITEM_TYPE': document.getElementById('editITEMTYPE').value,
         'ON_CONSIGNMENT': document.getElementById('editONCONSIGNMENT').value,
         'CREATED_DATE': document.getElementById('editCREATEDDATE').value,
