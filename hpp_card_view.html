@@ -252,6 +252,15 @@
           </select>
         </div>
 
+        <!-- Modul Filter GM / Margin -->
+        <div class="filter-item me-2 mb-1" style="min-width: 165px;">
+          <select class="form-select form-select-sm search-select" id="filterMarginGmSelect" multiple="multiple" data-placeholder="GM/Margin (All)">
+            <option value="gt0">GM/Margin &gt; 0</option>
+            <option value="eq0">GM/Margin = 0</option>
+            <option value="lt0">GM/Margin &lt; 0</option>
+          </select>
+        </div>
+
         <div class="filter-item me-2 mb-1" style="min-width: 150px;"><select class="form-select form-select-sm search-select" id="filterGroup1Select" multiple="multiple" data-placeholder="Group 1 (All)"></select></div>
         <div class="filter-item me-2 mb-1" style="min-width: 150px;"><select class="form-select form-select-sm search-select" id="filterGroup2Select" multiple="multiple" data-placeholder="Group 2 (All)"></select></div>
         <div class="filter-item me-2 mb-1" style="min-width: 150px;"><select class="form-select form-select-sm search-select" id="filterGroup3Select" multiple="multiple" data-placeholder="Group 3 (All)"></select></div>
@@ -493,12 +502,13 @@
     let previewDragOffsetX = 0;
     let previewDragOffsetY = 0;
 
-    // State Filter Aktif (termasuk Qty Stock)
+    // State Filter Aktif (termasuk Qty Stock & GM/Margin)
     let activeFilters = {
       'GROUP_NAME1': [], 'GROUP_NAME2': [], 'GROUP_NAME3': [], 'GROUP_NAME4': [],
       'ON_CONSIGNMENT': [], 'ITEM_TYPE': [], 'VENDOR_NAME': []
     };
     let activeQtyFilters = [];
+    let activeMarginGmFilters = [];
 
     const FILTER_COLUMNS = [
       { name: 'GROUP_NAME1', selectId: 'filterGroup1Select', buttonPrefix: 'Group 1' },
@@ -890,6 +900,31 @@
       }
     }
 
+    function initMarginGmFilter() {
+      const gmSelect = document.getElementById('filterMarginGmSelect');
+      if (!gmSelect) return;
+
+      if ($(gmSelect).data('select2')) $(gmSelect).select2('destroy');
+
+      $(gmSelect).select2({
+        placeholder: $(gmSelect).data('placeholder') || 'GM/Margin (All)',
+        allowClear: true,
+        width: '100%',
+        theme: 'bootstrap-5',
+        dropdownAutoWidth: true,
+        minimumResultsForSearch: Infinity
+      });
+
+      if (!$(gmSelect).data('has-listener')) {
+        $(gmSelect).on('change', function() {
+          const selectedValues = $(this).val() || [];
+          activeMarginGmFilters = selectedValues.filter(val => val !== '');
+          performCombinedFilter();
+        });
+        $(gmSelect).data('has-listener', true);
+      }
+    }
+
     function populateSelect2(filterCol) {
       const selectElement = document.getElementById(filterCol.selectId);
       if (!selectElement) return;
@@ -925,7 +960,15 @@
 
     function populateFilters() {
       initQtyStockFilter();
+      initMarginGmFilter();
       FILTER_COLUMNS.forEach(filterCol => populateSelect2(filterCol));
+    }
+
+    function getNumericGm(value) {
+      if (typeof value === 'number') return isNaN(value) ? 0 : value;
+      const clean = String(value ?? '').replace(/%/g, '').replace(/\s/g, '').replace(',', '.');
+      const num = parseFloat(clean);
+      return isNaN(num) ? 0 : num;
     }
 
     function performCombinedFilter() {
@@ -950,6 +993,19 @@
             return false;
           });
           if (!matchQty) return false;
+        }
+
+        // 3. Cek Filter Rentang GM / Margin (> 0, = 0, < 0)
+        if (activeMarginGmFilters.length > 0) {
+          const margin = parseValueForSum(item['Margin']);
+          const gm = getNumericGm(item['GM']);
+          const matchGmMargin = activeMarginGmFilters.some(cond => {
+            if (cond === 'gt0') return margin > 0 || gm > 0;
+            if (cond === 'eq0') return margin === 0 && gm === 0;
+            if (cond === 'lt0') return margin < 0 || gm < 0;
+            return false;
+          });
+          if (!matchGmMargin) return false;
         }
 
         return true;
@@ -982,6 +1038,9 @@
       document.getElementById('searchInput').value = '';
       activeQtyFilters = [];
       $('#filterQtyStockSelect').val(null).trigger('change');
+
+      activeMarginGmFilters = [];
+      $('#filterMarginGmSelect').val(null).trigger('change');
 
       FILTER_COLUMNS.forEach(filterCol => {
         activeFilters[filterCol.name] = [];
